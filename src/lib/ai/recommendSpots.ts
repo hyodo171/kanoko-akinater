@@ -1,0 +1,86 @@
+// =============================================
+// AI の役割②：ルールで絞った候補を、利用者に合う順に並べ替える
+//
+// 小さいモデルでも扱えるよう、AI の仕事は「候補の id を合う順に並べる」だけにしている。
+// （候補を選ぶのはルール、理由の文章を作るのはプログラム）
+// =============================================
+
+import { z } from "zod";
+import type { AnsweredQuestion } from "@/lib/questions";
+import type { Preferences, RankedSpot } from "@/lib/recommend";
+import { askAI, describeBudget, describeHistory, describeSpots, describeWeights } from "./common";
+
+// AI に見せる候補の数（ルールで計算した上位から取る）
+const CANDIDATE_COUNT = 20;
+
+const SYSTEM_PROMPT = `あなたは神奈川県の旅行プランナーです。
+利用者の好みと、候補の観光地を見て、利用者に合う観光地を合う順に選んでください。
+- 必ず候補の id から選ぶ
+- 「好みの重み」はプラスほど好き、マイナスほど避けたいという意味
+- 予算が決まっているときは、費用がそれを超える場所はなるべく避ける
+- 利用者が書いた文章の細かい希望（例: あまり歩きたくない）も考える`;
+
+// AI に並べ替えてもらう。AI が使えなかったときは null を返す。
+// ruleResults: ルールで計算した結果（点数の高い順）
+export async function recommendSpotsByAI(
+  history: AnsweredQuestion[],
+  detailText: string,
+  preferences: Preferences,
+  ruleResults: RankedSpot[],
+  count: number,
+): Promise<RankedSpot[] | null> {
+  // ルールの上位を候補にする
+  const candidates = ruleResults.slice(0, CANDIDATE_COUNT);
+  const candidateIds = candidates.map((r) => r.spot.id);
+
+  // AI に返してほしい答えの形：候補の id を count 個、合う順に並べた配列
+  const ResponseSchema = z.object({
+    spotIds: z.array(z.enum(candidateIds)).min(count).max(count),
+  });
+
+  const userMessage = `## 候補の観光地
+${describeSpots(candidates.map((r) => r.spot))}
+
+## 利用者の質問・回答・補足
+${describeHistory(history)}
+
+## 最後の自由入力
+${detailText.trim() === "" ? "（なし）" : detailText}
+
+## 好みの重み（回答と文章から計算したもの）
+${describeWeights(preferences.weights)}
+
+## 予算
+${describeBudget(preferences.budget)}
+
+合う順に ${count} か所の id を答えてください。`;
+
+  // AI に聞く（失敗したら null が返ってくる）
+  const answer = await askAI(SYSTEM_PROMPT, userMessage, ResponseSchema);
+  if (answer === null) {
+    return null;
+  }
+
+  // AI が並べた順に、ルールの計算結果（マッチ度や理由）を取り出す
+  const results: RankedSpot[] = [];
+  for (const spotId of answer.spotIds) {
+    const found = candidates.find((r) => r.spot.id === spotId);
+    const isDuplicate = results.some((r) => r.spot.id === spotId);
+    if (found !== undefined && !isDuplicate) {
+      results.push(found);
+    }
+  }
+
+  // 同じ id が重なって足りなくなったときは、ルールの順位から補う
+  for (const ruleResult of ruleResults) {
+    if (results.length >= count) {
+      break;
+    }
+    const isAlreadyIn = results.some((r) => r.spot.id === ruleResult.spot.id);
+    if (!isAlreadyIn) {
+      results.push(ruleResult);
+    }
+  }
+
+  return results;
+}

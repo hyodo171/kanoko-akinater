@@ -1,0 +1,137 @@
+// =============================================
+// 結果の画面（AI の説明 + 地図 + ランキング）
+// =============================================
+
+// 一覧をクリックすると地図が動く（state を使う）ので、ブラウザで動かす指定をする
+"use client";
+
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useState } from "react";
+import type { DiagnosisResult } from "@/lib/diagnose";
+import { getBudgetLabel } from "@/lib/spots";
+import { tagList } from "@/lib/tags";
+import type { TagWeights } from "@/lib/tags";
+import { primaryButton, secondaryButton } from "./buttonStyles";
+import RankingCard from "./RankingCard";
+
+// 地図はブラウザの中でしか動かないので、サーバーでは作らない（ssr: false）
+const SpotMap = dynamic(() => import("./SpotMap"), {
+  ssr: false,
+  loading: () => <p className="p-6 text-slate-500">地図を読み込み中…</p>,
+});
+
+type Props = {
+  diagnosis: DiagnosisResult; // 診断結果
+};
+
+// 文章から読み取った重みを「海 +2」のような文字の配列にする（0 は省く）
+function describeTextWeights(weights: TagWeights): string[] {
+  const labels: string[] = [];
+  for (const tag of tagList) {
+    const value = weights[tag.key] ?? 0;
+    if (value > 0) {
+      labels.push(`${tag.label} +${value}`);
+    }
+    if (value < 0) {
+      labels.push(`${tag.label} ${value}`);
+    }
+  }
+  return labels;
+}
+
+export default function ResultView({ diagnosis }: Props) {
+  // 一覧で選ばれている観光地の id（何も選んでいなければ null）
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const results = diagnosis.results;
+  const best = results[0]; // 1位
+  const bestSpot = best.spot;
+
+  // 文章から読み取った好み（読み取れていなければ空の配列）
+  let textWeightLabels: string[] = [];
+  if (diagnosis.textWeights !== null) {
+    textWeightLabels = describeTextWeights(diagnosis.textWeights);
+  }
+
+  return (
+    <main className="min-h-screen bg-slate-100 px-4 py-10 sm:px-6">
+      <div className="mx-auto max-w-6xl">
+        {/* 1位の発表 */}
+        <section className="rounded-3xl bg-white p-8 shadow-sm">
+          <p className="text-sm font-bold tracking-widest text-emerald-700">RESULT</p>
+          <h1 className="mt-2 text-3xl font-bold text-slate-900">
+            あなたにおすすめの旅行先は「{bestSpot.name}」！
+          </h1>
+          <p className="mt-2 text-sm text-slate-500">
+            {bestSpot.area}（{bestSpot.regionLabel}エリア）・{bestSpot.genreLabel}・費用{" "}
+            {getBudgetLabel(bestSpot.budget)}
+          </p>
+
+          {/* AI が書いたおすすめの理由 */}
+          {best.reason !== "" && (
+            <p className="mt-4 rounded-2xl bg-emerald-50 p-4 leading-7 text-emerald-900">{best.reason}</p>
+          )}
+
+          {/* 説明文と豆知識 */}
+          <p className="mt-4 leading-7 text-slate-600">{bestSpot.description}</p>
+          <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-600">
+            {bestSpot.facts.map((fact) => (
+              <li key={fact}>{fact}</li>
+            ))}
+          </ul>
+
+          {/* どうやって選んだか */}
+          {diagnosis.isAIRecommendation && (
+            <p className="mt-4 inline-block rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
+              AI があなたの回答と文章を読んで順番を決めました
+            </p>
+          )}
+          {!diagnosis.isAIRecommendation && (
+            <p className="mt-4 inline-block rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">
+              AI が使えなかったため、ルールに従って計算しました
+            </p>
+          )}
+
+          {/* 文章から読み取った好み */}
+          {textWeightLabels.length > 0 && (
+            <div className="mt-4 rounded-2xl bg-amber-50 p-4">
+              <p className="text-sm font-bold text-amber-800">AI が文章から読み取ったあなたの好み</p>
+              <p className="mt-2 text-sm text-amber-900">{textWeightLabels.join("　")}</p>
+            </div>
+          )}
+        </section>
+
+        {/* 地図（左）とランキング（右） */}
+        <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_380px]">
+          <div className="h-[420px] overflow-hidden rounded-3xl bg-white shadow-sm lg:h-[600px]">
+            <SpotMap results={results} selectedId={selectedId} onSelect={setSelectedId} />
+          </div>
+
+          <ol className="grid gap-3">
+            {results.map((result, index) => (
+              <li key={result.spot.id}>
+                <RankingCard
+                  result={result}
+                  rank={index + 1}
+                  isSelected={selectedId === result.spot.id}
+                  onClick={() => setSelectedId(result.spot.id)}
+                />
+              </li>
+            ))}
+          </ol>
+        </div>
+
+        {/* 下のボタン */}
+        <div className="mt-8 flex justify-center gap-3">
+          <Link href="/diagnosis" className={primaryButton}>
+            もう一度診断する
+          </Link>
+          <Link href="/" className={secondaryButton}>
+            トップへ
+          </Link>
+        </div>
+      </div>
+    </main>
+  );
+}
