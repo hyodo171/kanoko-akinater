@@ -9,7 +9,7 @@
     "lint": "eslint"
   },
   "dependencies": {
-    "@google/genai": "^3.6.1",
+    "@google/genai": "^3.8.0",
     "leaflet": "^1.9.4",
     "next": "16.4.6",
     "react": "19.3.0",
