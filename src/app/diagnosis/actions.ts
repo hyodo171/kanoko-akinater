@@ -8,17 +8,29 @@
 
 "use server";
 
+import { headers } from "next/headers";
 import { selectNextQuestionByAI } from "@/lib/ai/selectQuestion";
 import { HistorySchema } from "@/lib/historySchema";
 import { findNextRequiredQuestion, getDeepQuestionCandidates } from "@/lib/questions";
 import type { AnsweredQuestion } from "@/lib/questions";
 import { calcAnswerPreferences, recommendByRule } from "@/lib/recommend";
+import { isAuthorized } from "@/lib/siteAuth";
 
 // AI に見せる「今のところ合っていそうな観光地」の数
 const TOP_SPOT_COUNT = 20;
 
 // 次の質問の id を返す。質問がもう終わりなら null を返す。
 export async function getNextQuestionId(history: AnsweredQuestion[]): Promise<string | null> {
+  // 合言葉を確かめる。
+  // proxy.ts でも確かめているが、Server Function は proxy の対象から外れることがあるので、
+  // AI を動かす前に、ここでも必ず確かめる（Next.js のガイドで勧められているやり方）。
+  // headers() は、届いたアクセスの付け札（ヘッダー）を読む関数。Next.js 16 では await が必要。
+  const requestHeaders = await headers();
+  const authorization = requestHeaders.get("authorization");
+  if (!isAuthorized(authorization)) {
+    throw new Error("合言葉が確認できません");
+  }
+
   // ブラウザから届いた値は信用せず、形をチェックする
   const checked = HistorySchema.safeParse(history);
   if (!checked.success) {

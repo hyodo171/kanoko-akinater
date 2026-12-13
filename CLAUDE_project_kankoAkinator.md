@@ -1,0 +1,122 @@
+@AGENTS.md
+
+# 観光地アキネイター（kanoko-akinater）引き継ぎメモ
+
+このファイルは、別の PC で開発を続ける Claude 向けのメモです。2026年11〜12月に大学のノート PC で行った開発の内容をまとめています。
+
+## 利用者について
+- 大学3年生のゼミ（「納富研 旅行組」）のプロジェクト。TypeScript・React・Next.js を勉強中で、**TypeScript はこのプロジェクトで初めて触った**。
+- **読みやすいコードにすること**。具体的には次のとおり。
+  - `reduce` や三項演算子の入れ子より、`for` 文と `if` 文を使う
+  - ファイルは役割ごとに小さく分ける
+  - **日本語のコメントを丁寧に付ける**
+- 変更したら、初めて出てくる考え方（型・ジェネリクス・async/await・サーバー/クライアントなど）を、初心者向けに日本語で説明する。
+- 話し方の設定は、利用者のグローバルな `~/.claude/CLAUDE.md` にある（USB で移してもらう予定）。
+- 利用者の Gemini の無料枠や PC の資源を、テストで無駄に使わない。
+
+## 何を作っているか
+神奈川県の観光地100か所から、質問に答えてもらって利用者に合う場所を選び、地図で表示する Web サイト。
+
+1. `/`：トップ
+2. `/diagnosis`：質問に答える。まず基本の質問を3問、その後に深掘りの質問を7問（合計10問）。各質問に補足のテキスト欄があり、最後に自由入力もある。
+3. `/result?history=[...]&detail=...`：結果を表示する。回答は URL に JSON で入れて渡しているので、再読み込みしても結果が消えない。1位の説明文と豆知識、上位5件のランキング、Leaflet の地図を表示する。
+
+## 技術と版
+- Next.js 16.4.6（App Router、Turbopack）、React 19.3、TypeScript、Tailwind CSS 4
+- `zod` 4：データの検査と、AI に返してもらう JSON の形の指定に使う
+- `leaflet`：地図。OpenStreetMap の地図画像を使う。ブラウザでしか動かないので、`next/dynamic` の `ssr: false` で読み込んでいる
+- `@google/genai`：Gemini の予備用
+- 開発時の Node.js は 24
+- **Next.js 16 は以前の版と書き方が違う**。コードを書く前に、`node_modules/next/dist/docs/` の該当するガイドを読むこと（AGENTS.md を参照）。
+  - 例：ページの `searchParams` は Promise になっていて、`PageProps<"/result">` の形で受け取る
+- 他の人に動かしてもらうときは、**新しく create-next-app で作ったプロジェクトに中身をコピーしない**こと。部品の版や設定がずれてエラーになる。`git clone` → `npm ci` → `npm run dev` の順で動かしてもらう。
+
+## フォルダの構成と役割
+```
+src/data/            ← 他のメンバーが作ったデータ。原則として編集しない
+  questions.json       質問27個（tier: "required" が3個、"deep" が24個）
+  spots.json           観光地100か所（12種類のタグ、予算1〜3、豆知識 facts、短い紹介 summary）
+  descriptions.json    { 観光地のid: 長い説明文 }
+src/data_origin/     ← 以前の全国版の古いデータ。どこからも使っていない（消してもいい）
+src/lib/             ← データを読み込んで計算するプログラム
+  tags.ts              12種類のタグ。TagKeySchema（z.enum）から型の TagKey を作る
+  questions.ts         questions.json を zod で検査し、共通の形 Question / Choice に変換する
+                       findNextRequiredQuestion / getDeepQuestionCandidates で次の質問を決める
+  spots.ts             spots.json と descriptions.json を検査して1つにまとめる。ジャンル名・地域名の対応表もここ
+  recommend.ts         ルールによる点数計算と、おすすめの理由の文章を作る（buildReason）
+  diagnose.ts          結果ページの全体の流れ（runDiagnosis）
+  historySchema.ts     回答の記録を検査する zod の検査表
+  resultUrl.ts         回答を URL に入れる / URL から取り出して検査する
+  ai/common.ts         askAI（AI に質問する共通の入り口）と、AI に渡す説明文を作る関数
+  ai/providers/localLlm.ts   OpenAI 互換の API に fetch で送る（llama-server・Groq・Ollama などに使える）
+  ai/providers/gemini.ts     Gemini（3つのモデルを順に試し、前回答えたモデルを覚えておく）
+  ai/selectQuestion.ts       AI の役割①：次の質問を選ぶ
+  ai/extractWeights.ts       AI の役割③：文章から好みの重みを読み取る
+  ai/recommendSpots.ts       AI の役割②：候補を合う順に並べ替える
+src/app/diagnosis/actions.ts ← "use server" の Server Function。次の質問の id を返す
+src/components/      ← 画面の部品。state は親（ページ）が持ち、部品は props で受け取って表示するだけ
+```
+
+## 質問の流れと点数の計算
+- `required` の質問は、選択肢ごとに `effect`（足すタグの重み）が決まっている。予算の質問は `budget`（1〜3）も持つ。
+- `deep` の質問は、「はい（+2）〜いいえ（-2）」の5段階を、その質問の `tag` の重みとして足す。
+- 同じタグの `deep` の質問は言い方違いで2つずつあるが、**すでに聞いたタグの質問は候補から外す**。
+- 観光地の点数は、タグごとに `重み × (観光地のタグの強さ − 1.5)` を合計したもの。予算を超える観光地は、超えた段階の数 × `BUDGET_PENALTY`（2）を引く。
+- おすすめの理由は、プログラムが作る。好みの重みがプラスで、観光地のタグの強さが2以上のものを上位3つ挙げる。
+
+## AI の作り
+- `askAI(systemPrompt, userMessage, zodSchema)` は、zod の検査表を JSON Schema に変換して AI に渡し、返ってきた JSON を検査して返す。失敗したら `null` を返す。
+- **試す順番は「ローカル LLM → Gemini → null（ルールの計算に切り替える）」**。どちらを試すかは、`.env.local` に設定があるかどうかで決まる。
+- `.env.local` の設定項目（このファイルは Git に入れない）
+  ```
+  LLM_BASE_URL=http://127.0.0.1:8080/v1   # ローカル LLM の接続先（ないとローカル LLM は使わない）
+  LLM_MODEL=qwen3.5-0.8b                   # llama-server ではモデル名は何でもいい
+  LLM_API_KEY=                             # Groq などを使うときだけ
+  LLM_TIMEOUT_MS=60000
+  GEMINI_API_KEY=                          # 予備。無料枠
+  ```
+- **小さいモデルでも扱えるようにしてある設計**（0.8B で実際に試した結果に基づく）
+  - `max_tokens: 400` を必ず付ける。付けないと、同じ言葉をくり返して止まらなくなった（3,500トークン以上）。
+  - 答えは JSON Schema で縛る。質問の id や観光地の id は `z.enum(候補)`、重みは `z.number().int().min(-2).max(2)` にする。
+  - AI に渡す観光地は、ルールで計算した**上位20件だけ**にする。100件全部だと、日本語で約1万3千文字になって遅い。
+  - 0.8B は**自由な文章が書けなかった**（要約を頼むと意味のない記号を並べた）。だから要約や理由の文章は AI に書かせず、プログラムで作っている。
+  - 0.8B で見えた弱点：「あまり歩きたくない」をアクティブ +1 と読むなど否定を読み違える、関係ないタグにも点を付ける、並べ替えが気まぐれで表示のマッチ度と順位が合わないことがある。
+- 大きいモデル（4B〜9B）に替えて質が上がったら、理由の文章を AI に書かせる形に戻すことも考えてよい。
+
+## ローカル LLM の環境
+### 大学のノート PC（参考：ここで動作を確認した）
+- Core i5-1335U、メモリ16GB、Intel Iris Xe（内蔵 GPU）
+- llama.cpp b12669 の Vulkan 版。CPU 版より文章の読み込みが約3.6倍速かった（pp 約492 t/s、tg 約24 t/s）。
+- モデルは `unsloth/Qwen3.5-0.8B-GGUF` の Q8_0。1回の返事に5〜13秒かかった。
+- 起動コマンド：`llama-server.exe -m <model> --host 127.0.0.1 --port 8080 -c 8192 -np 1 --reasoning off`
+  - `--reasoning off` は「考える過程」の出力を切る設定。JSON だけを返してもらうために必要。
+
+### 家の PC（これから準備する）
+- RTX 3060（VRAM 12GB）、メモリ16GB、Windows。WSL は使わず、Windows のまま進める方針。
+- llama.cpp は **CUDA 版**を使う。Windows 用の `win-cuda` の zip と `cudart` の zip の**両方**が必要。NVIDIA のドライバーも新しくしておく。
+- `-ngl 99` などを付けて、モデルを全部 GPU に載せる。
+- モデルは 4B〜9B くらいがおすすめ（Q4/Q5）。14B の Q4 はギリギリ。選ぶときは、その時点の Hugging Face で確認して、`llama-bench` で速さを測る。
+- 起動用のバッチファイルは**英語（ASCII）だけで書く**こと。日本語を書くと cmd.exe が Shift-JIS で読んで文字化けし、起動できなかった。
+- ダウンロードしたファイルは、配布元が公開している SHA-256 と照らし合わせて確認する。
+
+## Windows でつまずいたこと
+- PowerShell で npm を実行すると「スクリプトの実行が無効」と出る → `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` で直る。
+- `next` が認識されない → `package.json` があるフォルダで `npm install`（または `npm ci`）をしていない。
+- bash から日本語を含む JSON を curl で送ると文字化けする。日本語を送るテストは Node.js の fetch で書く。
+
+## 動作確認のやり方
+- `npx tsc --noEmit`、`npx eslint`、`npx next build` がすべて通ることを確認する。
+- Gemini の無料枠を使わずにテストしたいときは、`GEMINI_API_KEY=` を空にしてサーバーを起動する。
+  - 例：`GEMINI_API_KEY="" npx next start -p 3123`
+- `src/lib` の関数だけを試したいときは、`jiti`（node_modules に入っている）で TS を直接読み込める。`@` の別名の設定（alias）を `src` に向けて使う。
+
+## まだやっていないこと・検討中のこと
+- README.md がまだ create-next-app の最初のまま。起動手順・Node の版・AI の準備を書く予定。
+- `.env.example` を作る予定。`.gitignore` に `.env*` があるので、`!.env.example` の1行を足す必要がある。
+- `BUDGET_PENALTY` の調整。「なるべくお金をかけずに」を選んでも、費用¥¥¥の八景島が3位に入ったことがある。
+- AI が並べ替えた順番と、表示しているマッチ度（ルールの計算による）が食い違う問題。
+- 外からつなぐ方法（予定）。
+  - アプリは `npm run build` → `npm start` で動かす。llama-server は `127.0.0.1` のまま外に出さない。
+  - 外からは、自分の端末だけなら Tailscale、他の人にも使ってもらうなら Cloudflare Tunnel とログインの仕組みを使う。
+  - アプリにはログインの仕組みがないので、公開するなら必須。PC がスリープしない設定や、起動したときに自動で立ち上がる設定（タスク スケジューラ）も必要。
+- `public/` が Git で追跡されていない（中身は create-next-app が作った SVG だけ）。
