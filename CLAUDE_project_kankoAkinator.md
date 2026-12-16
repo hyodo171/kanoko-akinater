@@ -53,7 +53,19 @@ src/lib/             ← データを読み込んで計算するプログラム
   ai/selectQuestion.ts       AI の役割①：次の質問を選ぶ
   ai/extractWeights.ts       AI の役割③：文章から好みの重みを読み取る
   ai/recommendSpots.ts       AI の役割②：候補を合う順に並べ替える
-src/app/diagnosis/actions.ts ← "use server" の Server Function。次の質問の id を返す
+  db/database.ts       SQLite（Node 24 の node:sqlite）を開き、テーブルを作る。データは data/app.db（Git に入れない）
+  db/users.ts・visits.ts・posts.ts   各テーブルの読み書き（SQL は必ず「?」のプレースホルダーで書く）
+  auth/password.ts     パスワードを scrypt でハッシュにする・照らし合わせる
+  auth/jwt.ts          JWT（jose・HS256・7日）を作る・確かめる。proxy.ts からも使う
+  auth/session.ts      JWT を httpOnly の cookie に入れる・消す
+  auth/currentUser.ts  getCurrentUser / requireUser（データを扱う前に必ずこれでログインを確かめる）
+  uploads.ts           投稿の画像を data/uploads に保存・読む・消す（中身の先頭バイトで JPEG/PNG/WebP を判定）
+src/proxy.ts         ← ページを開く前に cookie の JWT を確かめ、未ログインなら /login?next=... へ移す（DB は読まない）
+src/app/diagnosis/actions.ts ← "use server" の Server Function。次の質問の id を返す（ログイン必須）
+src/app/login・signup/        ← ログイン・新規登録（誰でも登録できる）。ログアウトは login/actions.ts
+src/app/result/actions.ts     ← 「行ったことある」の印を付ける・外す
+src/app/posts/                ← みんなの投稿（?tag= でタグ検索）・投稿（posts/new）・削除（自分の投稿だけ）
+src/app/uploads/[fileName]/route.ts ← 投稿の画像をログインした人だけに配る
 src/components/      ← 画面の部品。state は親（ページ）が持ち、部品は props で受け取って表示するだけ
 ```
 
@@ -110,13 +122,21 @@ src/components/      ← 画面の部品。state は親（ページ）が持ち�
   - 例：`GEMINI_API_KEY="" npx next start -p 3123`
 - `src/lib` の関数だけを試したいときは、`jiti`（node_modules に入っている）で TS を直接読み込める。`@` の別名の設定（alias）を `src` に向けて使う。
 
+## ログイン・投稿まわり（2026年12月に追加）
+- 以前の Basic 認証（合言葉）はやめて、ユーザー名とパスワードのログインにした。トップ・ログイン・新規登録以外はログイン必須。
+- `.env.local` に `SESSION_SECRET`（32文字以上）が必須。見本は `.env.example`。値を変えると全員ログアウトになる。
+- データは `data/`（`app.db` と `uploads/`）。バックアップはアプリを止めてフォルダごとコピーする。
+- Cloudflare Tunnel 経由でも動くように、proxy.ts のページ移動は Host / X-Forwarded-Host / X-Forwarded-Proto から住所を組み立てている。
+  `NextResponse.redirect(new URL(..., request.nextUrl))` だと localhost に飛ばされ、`Location` に相対パスだけを入れると Next.js 16 の proxy は 500（Invalid URL）になった。
+- 画像付きの投稿のため、`next.config.ts` の `serverActions.bodySizeLimit` を 6MB にしている（画像は5MBまで）。
+- `@types/node` は、node:sqlite の型が必要なので 24 系にしている。
+
 ## まだやっていないこと・検討中のこと
-- README.md がまだ create-next-app の最初のまま。起動手順・Node の版・AI の準備を書く予定。
-- `.env.example` を作る予定。`.gitignore` に `.env*` があるので、`!.env.example` の1行を足す必要がある。
+- README.md がまだ create-next-app の最初のまま。起動手順・Node の版・AI の準備・SESSION_SECRET の作り方を書く予定。
+- 誰でも登録できるので、荒らし対策（ログインや新規登録の回数制限、管理者による投稿の削除）は未実装。
+- 「行ったことある」場所の一覧ページや、診断で行ったことある場所を外すオプションは未実装。
 - `BUDGET_PENALTY` の調整。「なるべくお金をかけずに」を選んでも、費用¥¥¥の八景島が3位に入ったことがある。
 - AI が並べ替えた順番と、表示しているマッチ度（ルールの計算による）が食い違う問題。
-- 外からつなぐ方法（予定）。
-  - アプリは `npm run build` → `npm start` で動かす。llama-server は `127.0.0.1` のまま外に出さない。
-  - 外からは、自分の端末だけなら Tailscale、他の人にも使ってもらうなら Cloudflare Tunnel とログインの仕組みを使う。
-  - アプリにはログインの仕組みがないので、公開するなら必須。PC がスリープしない設定や、起動したときに自動で立ち上がる設定（タスク スケジューラ）も必要。
+- 外からは Cloudflare Tunnel でつないでいる。アプリは `npm run build` → `npm start` で動かし、llama-server は `127.0.0.1` のまま外に出さない。
+  PC がスリープしない設定や、起動したときに自動で立ち上がる設定（タスク スケジューラ）は未確認。
 - `public/` が Git で追跡されていない（中身は create-next-app が作った SVG だけ）。

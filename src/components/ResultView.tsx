@@ -8,6 +8,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useState } from "react";
+import { setVisited } from "@/app/result/actions";
 import type { DiagnosisResult } from "@/lib/diagnose";
 import { getBudgetLabel } from "@/lib/spots";
 import { tagList } from "@/lib/tags";
@@ -23,6 +24,7 @@ const SpotMap = dynamic(() => import("./SpotMap"), {
 
 type Props = {
   diagnosis: DiagnosisResult; // 診断結果
+  visitedSpotIds: string[]; // 「行ったことある」にしている観光地の id（ページを開いた時点のもの）
 };
 
 // 文章から読み取った重みを「海 +2」のような文字の配列にする（0 は省く）
@@ -40,9 +42,38 @@ function describeTextWeights(weights: TagWeights): string[] {
   return labels;
 }
 
-export default function ResultView({ diagnosis }: Props) {
+export default function ResultView({ diagnosis, visitedSpotIds }: Props) {
   // 一覧で選ばれている観光地の id（何も選んでいなければ null）
   const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  // 「行ったことある」にしている観光地の id（最初はサーバーから受け取った一覧）
+  const [visitedIds, setVisitedIds] = useState<string[]>(visitedSpotIds);
+
+  // 「行ったことある」を保存できなかったときのお知らせ（なければ ""）
+  const [visitedError, setVisitedError] = useState("");
+
+  // 「行ったことある」ボタンが押されたとき
+  async function handleToggleVisited(spotId: string) {
+    const wasVisited = visitedIds.includes(spotId);
+    const previousIds = visitedIds;
+
+    // 先に画面を変えておく（保存を待たずにすぐ反応するように）
+    if (wasVisited) {
+      setVisitedIds(visitedIds.filter((id) => id !== spotId));
+    } else {
+      setVisitedIds([...visitedIds, spotId]);
+    }
+    setVisitedError("");
+
+    // サーバーに保存する。失敗したら画面を元に戻す
+    try {
+      await setVisited(spotId, !wasVisited);
+    } catch (error) {
+      console.error(error);
+      setVisitedIds(previousIds);
+      setVisitedError("保存できませんでした。ログインし直してから、もう一度試してください。");
+    }
+  }
 
   const results = diagnosis.results;
   const best = results[0]; // 1位
@@ -55,7 +86,7 @@ export default function ResultView({ diagnosis }: Props) {
   }
 
   return (
-    <main className="min-h-screen bg-slate-100 px-4 py-10 sm:px-6">
+    <main className="flex-1 bg-slate-100 px-4 py-10 sm:px-6">
       <div className="mx-auto max-w-6xl">
         {/* 1位の発表 */}
         <section className="rounded-3xl bg-white p-8 shadow-sm">
@@ -109,13 +140,20 @@ export default function ResultView({ diagnosis }: Props) {
           </div>
 
           <ol className="grid gap-3">
+            {visitedError !== "" && (
+              <li role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
+                {visitedError}
+              </li>
+            )}
             {results.map((result, index) => (
               <li key={result.spot.id}>
                 <RankingCard
                   result={result}
                   rank={index + 1}
                   isSelected={selectedId === result.spot.id}
+                  isVisited={visitedIds.includes(result.spot.id)}
                   onClick={() => setSelectedId(result.spot.id)}
+                  onToggleVisited={() => handleToggleVisited(result.spot.id)}
                 />
               </li>
             ))}

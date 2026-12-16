@@ -10,10 +10,15 @@ import Link from "next/link";
 import { primaryButton } from "@/components/buttonStyles";
 import PageContainer from "@/components/PageContainer";
 import ResultView from "@/components/ResultView";
+import { requireUser } from "@/lib/auth/currentUser";
+import { getVisitedSpotIds } from "@/lib/db/visits";
 import { runDiagnosis } from "@/lib/diagnose";
 import { parseDetail, parseHistory } from "@/lib/resultUrl";
 
 export default async function ResultPage(props: PageProps<"/result">) {
+  // ログインしているかを確かめる（していなければログインページへ移動する）
+  const user = await requireUser();
+
   // URL の「?」より後ろの部分を受け取る（読み込みを待つので await を付ける）
   const searchParams = await props.searchParams;
 
@@ -36,5 +41,8 @@ export default async function ResultPage(props: PageProps<"/result">) {
   // AI とルールで診断する（AI の返事を待つので await）
   const diagnosis = await runDiagnosis(history, detailText);
 
-  return <ResultView diagnosis={diagnosis} />;
+  // その人が「行ったことある」にした観光地（結果のカードに印を付けるため）
+  const visitedSpotIds = getVisitedSpotIds(user.id);
+
+  return <ResultView diagnosis={diagnosis} visitedSpotIds={visitedSpotIds} />;
 }

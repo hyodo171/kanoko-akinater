@@ -10,7 +10,7 @@ type Props = {
 
 export default function PageContainer({ children }: Props) {
   return (
-    <main className="min-h-screen bg-slate-100 px-6 py-16">
+    <main className="flex-1 bg-slate-100 px-6 py-16">
       <div className="mx-auto max-w-2xl rounded-3xl bg-white p-8 shadow-sm">{children}</div>
     </main>
   );
