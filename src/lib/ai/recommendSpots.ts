@@ -18,7 +18,25 @@ const SYSTEM_PROMPT = `あなたは神奈川県の旅行プランナーです。
 - 必ず候補の id から選ぶ
 - 「好みの重み」はプラスほど好き、マイナスほど避けたいという意味
 - 予算が決まっているときは、費用がそれを超える場所はなるべく避ける
-- 利用者が書いた文章の細かい希望（例: あまり歩きたくない）も考える`;
+- 利用者が書いた文章の細かい希望（例: あまり歩きたくない）も考える
+- 「ハッシュタグが見つかった観光地」は、利用者がはっきり希望したものなので、なるべく上に置く`;
+
+// 候補のうち、ハッシュタグが見つかった観光地を「- id: #アジサイ #大仏」の形の行にする
+function describeHashtagMatches(candidates: RankedSpot[]): string {
+  const lines: string[] = [];
+  for (const candidate of candidates) {
+    if (candidate.hashtagMatches.length === 0) {
+      continue;
+    }
+    const tags = candidate.hashtagMatches.map((m) => `#${m.hashtag}`);
+    lines.push(`- ${candidate.spot.id}: ${tags.join(" ")}`);
+  }
+
+  if (lines.length === 0) {
+    return "（なし）";
+  }
+  return lines.join("\n");
+}
 
 // AI に並べ替えてもらう。AI が使えなかったときは null を返す。
 // ruleResults: ルールで計算した結果（点数の高い順）
@@ -46,6 +64,9 @@ ${describeHistory(history)}
 
 ## 最後の自由入力
 ${detailText.trim() === "" ? "（なし）" : detailText}
+
+## ハッシュタグが見つかった観光地
+${describeHashtagMatches(candidates)}
 
 ## 好みの重み（回答と文章から計算したもの）
 ${describeWeights(preferences.weights)}
