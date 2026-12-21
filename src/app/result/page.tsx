@@ -15,11 +15,14 @@ import { primaryButton } from "@/components/buttonStyles";
 import PageContainer from "@/components/PageContainer";
 import ResultView from "@/components/ResultView";
 import { requireUser } from "@/lib/auth/currentUser";
+import { getJapanMonth } from "@/lib/dateFormat";
 import { saveDiagnosis } from "@/lib/db/diagnoses";
+import { listPostsForSearch } from "@/lib/db/posts";
+import { buildSpotPostPreviews } from "@/lib/db/spotPostPreviews";
 import { getVisitedSpotIds } from "@/lib/db/visits";
 import { runDiagnosis } from "@/lib/diagnose";
 import { toStoredResult } from "@/lib/diagnosisRecord";
-import { parseDetail, parseHistory } from "@/lib/resultUrl";
+import { parseDetail, parseExcludeVisited, parseHistory } from "@/lib/resultUrl";
 
 export default async function ResultPage(props: PageProps<"/result">) {
   // ログインしているかを確かめる（していなければログインページへ移動する）
@@ -30,6 +33,7 @@ export default async function ResultPage(props: PageProps<"/result">) {
 
   const history = parseHistory(searchParams.history);
   const detailText = parseDetail(searchParams.detail);
+  const excludeVisited = parseExcludeVisited(searchParams.exclude);
 
   // URL に正しい回答が入っていない（直接このページを開いた など）とき
   if (history === null) {
@@ -44,8 +48,26 @@ export default async function ResultPage(props: PageProps<"/result">) {
     );
   }
 
+  // その人が「行ったことある」にした観光地（外す条件と、結果のカードの印に使う）
+  const visitedSpotIds = getVisitedSpotIds(user.id);
+
+  // 診断の条件を集める
+  //  - 季節: 今の月（日本時間）
+  //  - 外す観光地: 「行ったことある場所を外す」を選んだときだけ
+  //  - みんなの投稿: ハッシュタグ検索に使う
+  let excludedSpotIds: string[] = [];
+  if (excludeVisited) {
+    excludedSpotIds = visitedSpotIds;
+  }
+  const postsForSearch = listPostsForSearch();
+
   // AI とルールで診断する（AI の返事を待つので await）
-  const diagnosis = await runDiagnosis(history, detailText);
+  const diagnosis = await runDiagnosis(history, detailText, {
+    month: getJapanMonth(),
+    excludedSpotIds,
+    spotPosts: postsForSearch.spotPosts,
+    placePosts: postsForSearch.placePosts,
+  });
 
   // 提案の履歴に保存する
   let savedId: number | null = null;
@@ -62,8 +84,6 @@ export default async function ResultPage(props: PageProps<"/result">) {
   }
 
   // 保存できなかったときは、ここで結果を表示する
-  // その人が「行ったことある」にした観光地（結果のカードに印を付けるため）
-  const visitedSpotIds = getVisitedSpotIds(user.id);
-
-  return <ResultView diagnosis={diagnosis} visitedSpotIds={visitedSpotIds} />;
+  const spotPosts = buildSpotPostPreviews(diagnosis.results.map((result) => result.spot.id));
+  return <ResultView diagnosis={diagnosis} visitedSpotIds={visitedSpotIds} spotPosts={spotPosts} />;
 }

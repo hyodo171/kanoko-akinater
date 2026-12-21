@@ -10,6 +10,8 @@ import { findHashtagMatches } from "./hashtags";
 import type { HashtagMatch } from "./hashtags";
 import { findChoice, findQuestion } from "./questions";
 import type { AnsweredQuestion } from "./questions";
+import { calcSeasonScore, getSeasonInfo, SEASON_BONUS } from "./seasons";
+import type { SeasonInfo } from "./seasons";
 import { spots } from "./spots";
 import type { Spot } from "./spots";
 import { tagList } from "./tags";
@@ -22,6 +24,21 @@ export type RankedSpot = {
   matchPercent: number; // マッチ度（0〜100）
   reason: string; // おすすめの理由（好みと観光地の特徴から、プログラムが作る）
   hashtagMatches: HashtagMatch[]; // この観光地で見つかったハッシュタグ（なければ空の配列）
+  season: SeasonInfo; // 診断した月の、見ごろ・休みの情報
+};
+
+// 好み以外に、順位の計算で使う条件
+export type RuleContext = {
+  month: number | null; // 季節を考える月（1〜12）。考えないなら null
+  excludedSpotIds: string[]; // 候補から外す観光地（「行ったことある場所を外す」を選んだとき）
+  postTextsBySpot: Map<string, string[]>; // 観光地の id ごとの「みんなの投稿」の本文（ハッシュタグ検索に使う）
+};
+
+// 条件を何も付けないとき（診断の途中で、次の質問を選ぶために計算するときなど）
+export const EMPTY_RULE_CONTEXT: RuleContext = {
+  month: null,
+  excludedSpotIds: [],
+  postTextsBySpot: new Map(),
 };
 
 // 回答から読み取った好み
@@ -102,7 +119,8 @@ export function joinUserTexts(history: AnsweredQuestion[], detailText: string): 
 
 // 観光地1か所の点数を計算する
 // hashtagMatchCount: この観光地で見つかったハッシュタグの数
-function calcSpotScore(spot: Spot, preferences: Preferences, hashtagMatchCount: number): number {
+// seasonScore: 季節による点数（見ごろなら加点、休みなら減点）
+function calcSpotScore(spot: Spot, preferences: Preferences, hashtagMatchCount: number, seasonScore: number): number {
   let score = 0;
 
   for (const tag of tagList) {
@@ -120,11 +138,14 @@ function calcSpotScore(spot: Spot, preferences: Preferences, hashtagMatchCount: 
   // ハッシュタグが見つかった数だけ加点する
   score += hashtagMatchCount * HASHTAG_BONUS;
 
+  // 季節（見ごろなら加点、休みなら減点）
+  score += seasonScore;
+
   return score;
 }
 
 // 好みから取れる最高点（マッチ度を % にするときに使う）
-function calcMaxScore(preferences: Preferences): number {
+function calcMaxScore(preferences: Preferences, context: RuleContext): number {
   let max = 0;
 
   for (const tag of tagList) {
@@ -133,6 +154,11 @@ function calcMaxScore(preferences: Preferences): number {
 
   // ハッシュタグが全部見つかったときの加点も、最高点に入れておく
   max += preferences.hashtags.length * HASHTAG_BONUS;
+
+  // 季節を考えるときは、見ごろの加点も最高点に入れておく
+  if (context.month !== null) {
+    max += SEASON_BONUS;
+  }
 
   return max;
 }
@@ -190,17 +216,25 @@ export function buildReason(spot: Spot, preferences: Preferences): string {
 // ---------- 順位を計算する ----------
 
 // すべての観光地の点数を計算し、点数の高い順に並べて返す
-export function recommendByRule(preferences: Preferences): RankedSpot[] {
-  const maxScore = calcMaxScore(preferences);
+// context を渡さなければ、季節・除外・投稿の検索は使わない
+export function recommendByRule(preferences: Preferences, context: RuleContext = EMPTY_RULE_CONTEXT): RankedSpot[] {
+  const maxScore = calcMaxScore(preferences, context);
   const results: RankedSpot[] = [];
 
   for (const spot of spots) {
-    const hashtagMatches = findHashtagMatches(spot, preferences.hashtags);
-    const score = calcSpotScore(spot, preferences, hashtagMatches.length);
+    // 外すように言われた観光地は、計算しない
+    if (context.excludedSpotIds.includes(spot.id)) {
+      continue;
+    }
+
+    const postTexts = context.postTextsBySpot.get(spot.id) ?? [];
+    const hashtagMatches = findHashtagMatches(spot, preferences.hashtags, postTexts);
+    const season = getSeasonInfo(spot.id, context.month);
+    const score = calcSpotScore(spot, preferences, hashtagMatches.length, calcSeasonScore(season));
     const matchPercent = toMatchPercent(score, maxScore);
     const reason = buildReason(spot, preferences);
 
-    results.push({ spot, score, matchPercent, reason, hashtagMatches });
+    results.push({ spot, score, matchPercent, reason, hashtagMatches, season });
   }
 
   // 点数の高い順に並べ替える

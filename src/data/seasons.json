@@ -1,0 +1,119 @@
+{
+  "tsurugaoka": [
+    { "months": [1], "label": "初詣" },
+    { "months": [7, 8], "label": "源平池のハス" }
+  ],
+  "hasedera": [
+    { "months": [6], "label": "アジサイ" },
+    { "months": [11, 12], "label": "紅葉" }
+  ],
+  "meigetsuin": [
+    { "months": [6], "label": "青いアジサイ" },
+    { "months": [11, 12], "label": "紅葉" }
+  ],
+  "engakuji": [{ "months": [11, 12], "label": "紅葉" }],
+  "kenchoji": [{ "months": [11, 12], "label": "紅葉" }],
+  "ashinoko": [
+    { "months": [11], "label": "紅葉" },
+    { "months": [12, 1, 2], "label": "空気が澄んで富士山が見えやすい" }
+  ],
+  "miyagase": [{ "months": [12], "label": "湖畔のクリスマスツリー" }],
+  "enoshima": [
+    { "months": [7, 8], "label": "夏の海" },
+    { "months": [12, 1, 2], "label": "冬のイルミネーション" }
+  ],
+  "yuigahama": [{ "months": [7, 8], "label": "海水浴" }],
+  "southernbeach": [{ "months": [7, 8], "label": "海水浴" }],
+  "miurakaigan": [
+    { "months": [7, 8], "label": "海水浴" },
+    { "months": [2, 3], "label": "河津桜" }
+  ],
+  "sarushima": [{ "months": [7, 8], "label": "夏の海遊び" }],
+  "oisolongbeach": [
+    { "months": [7, 8], "label": "プール" },
+    { "months": [10, 11, 12, 1, 2, 3, 4, 5, 6], "label": "プールの営業は夏（7〜9月ごろ）だけ", "closed": true }
+  ],
+  "tsujido": [{ "months": [7, 8], "label": "ジャンボプール" }],
+  "yugawara": [
+    { "months": [2, 3], "label": "梅林" },
+    { "months": [12, 1, 2], "label": "寒い季節の温泉" }
+  ],
+  "hakoneyumoto": [{ "months": [12, 1, 2], "label": "寒い季節の温泉" }],
+  "nanasawa": [{ "months": [12, 1, 2], "label": "寒い季節の温泉" }],
+  "ubako": [{ "months": [12, 1, 2], "label": "寒い季節の温泉" }],
+  "sokokura": [{ "months": [12, 1, 2], "label": "寒い季節の温泉" }],
+  "ashinoyu": [{ "months": [12, 1, 2], "label": "寒い季節の温泉" }],
+  "tsurumaki": [{ "months": [12, 1, 2], "label": "寒い季節の温泉" }],
+  "iiyama": [{ "months": [12, 1, 2], "label": "寒い季節の温泉" }],
+  "nakagawaonsen": [{ "months": [12, 1, 2], "label": "寒い季節の温泉" }],
+  "kosoji": [{ "months": [12, 1, 2], "label": "寒い季節の温泉" }],
+  "odawarajo": [{ "months": [3, 4], "label": "桜" }],
+  "oyamaafuri": [{ "months": [11], "label": "紅葉" }],
+  "samukawa": [{ "months": [1], "label": "初詣" }],
+  "kawasakidaishi": [{ "months": [1], "label": "初詣" }],
+  "tonodake": [
+    { "months": [5], "label": "新緑の登山" },
+    { "months": [10, 11], "label": "紅葉の登山" }
+  ],
+  "kintokiyama": [
+    { "months": [5], "label": "新緑の登山" },
+    { "months": [10, 11], "label": "紅葉の登山" }
+  ],
+  "tanzawako": [{ "months": [11], "label": "紅葉" }],
+  "shasui": [{ "months": [7, 8], "label": "滝のそばで涼む" }],
+  "ogusuyama": [{ "months": [12, 1, 2], "label": "空気が澄んで富士山が見えやすい" }],
+  "sagamiko": [{ "months": [11, 12, 1, 2, 3], "label": "冬のイルミネーション" }],
+  "chinatown": [{ "months": [1, 2], "label": "春節の飾りやイベント" }],
+  "akarenga": [{ "months": [12], "label": "クリスマスマーケット" }],
+  "koshigoe": [{ "months": [4, 5, 9, 10], "label": "生しらす" }],
+  "sankeien": [
+    { "months": [2, 3], "label": "梅" },
+    { "months": [4], "label": "桜" },
+    { "months": [11, 12], "label": "紅葉" }
+  ],
+  "kurihama": [
+    { "months": [4, 5], "label": "ポピーやネモフィラ" },
+    { "months": [9, 10], "label": "コスモス" }
+  ],
+  "azumayama": [{ "months": [1, 2], "label": "菜の花" }],
+  "ofunaflower": [
+    { "months": [2, 3], "label": "玉縄桜" },
+    { "months": [5], "label": "シャクヤク" },
+    { "months": [6], "label": "ハナショウブ" }
+  ],
+  "odawaraflower": [
+    { "months": [2, 3], "label": "梅" },
+    { "months": [5], "label": "バラ" }
+  ],
+  "sogabairin": [{ "months": [2, 3], "label": "梅" }],
+  "shisseikaen": [
+    { "months": [5, 6, 7], "label": "湿原の花" },
+    { "months": [12, 1, 2], "label": "冬は休園（12月〜3月中ごろ）", "closed": true }
+  ],
+  "kanagarden": [
+    { "months": [5], "label": "バラ" },
+    { "months": [10], "label": "秋のバラ" }
+  ],
+  "ikutarose": [
+    { "months": [5, 6], "label": "春のバラ（一般公開）" },
+    { "months": [10, 11], "label": "秋のバラ（一般公開）" },
+    { "months": [12, 1, 2, 3, 4, 7, 8, 9], "label": "公開は春と秋だけ", "closed": true }
+  ],
+  "yamashitapark": [
+    { "months": [5], "label": "バラ" },
+    { "months": [10], "label": "秋のバラ" }
+  ],
+  "minatonomieruoka": [
+    { "months": [5], "label": "バラ" },
+    { "months": [10], "label": "秋のバラ" }
+  ],
+  "verny": [
+    { "months": [5], "label": "バラ" },
+    { "months": [10], "label": "秋のバラ" }
+  ],
+  "shonandaira": [
+    { "months": [3, 4], "label": "桜" },
+    { "months": [12, 1, 2], "label": "空気が澄んで夜景や富士山がきれい" }
+  ],
+  "gaikoukan": [{ "months": [12], "label": "西洋館のクリスマス飾り" }]
+}

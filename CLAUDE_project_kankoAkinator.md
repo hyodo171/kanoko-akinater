@@ -37,6 +37,7 @@ src/data/            ← 他のメンバーが作ったデータ。原則とし�
   questions.json       質問27個（tier: "required" が3個、"deep" が24個）
   spots.json           観光地100か所（12種類のタグ、予算1〜3、豆知識 facts、短い紹介 summary）
   descriptions.json    { 観光地のid: 長い説明文 }
+  seasons.json         （これだけは私たちが追加）{ 観光地のid: [{ months, label, closed? }] } 見ごろ・休みの月。51か所
 src/data_origin/     ← 以前の全国版の古いデータ。どこからも使っていない（消してもいい）
 src/lib/             ← データを読み込んで計算するプログラム
   tags.ts              12種類のタグ。TagKeySchema（z.enum）から型の TagKey を作る
@@ -49,6 +50,8 @@ src/lib/             ← データを読み込んで計算するプログラム
   resultUrl.ts         回答を URL に入れる / URL から取り出して検査する
   hashtags.ts          （メンバー作）最後の自由入力の「#単語」を取り出し、観光地の文から探す。見つかると HASHTAG_BONUS（3）を加点
   diagnosisRecord.ts   診断の結果 ⇔ 履歴に保存する形（観光地は id だけ）の変換
+  seasons.ts           seasons.json を読み、その月の見ごろ（+2点）・休み（-4点）を返す
+  titles.ts            スタンプラリーの称号（数の称号7つ＋エリアの称号8つ）。名前や必要な数はここだけで変えられる
   answerLines.ts       保存した回答を「質問文 → 選んだ選択肢」の文に戻す
   ai/common.ts         askAI（AI に質問する共通の入り口）と、AI に渡す説明文を作る関数
   ai/providers/localLlm.ts   OpenAI 互換の API に fetch で送る（llama-server・Groq・Ollama などに使える）
@@ -57,7 +60,7 @@ src/lib/             ← データを読み込んで計算するプログラム
   ai/extractWeights.ts       AI の役割③：文章から好みの重みを読み取る
   ai/recommendSpots.ts       AI の役割②：候補を合う順に並べ替える
   db/database.ts       SQLite（Node 24 の node:sqlite）を開き、テーブルを作る。データは data/app.db（Git に入れない）
-  db/users.ts・visits.ts・posts.ts・diagnoses.ts   各テーブルの読み書き（SQL は必ず「?」のプレースホルダーで書く）
+  db/users.ts・visits.ts・posts.ts・diagnoses.ts・stamps.ts   各テーブルの読み書き（SQL は必ず「?」のプレースホルダーで書く）
   auth/password.ts     パスワードを scrypt でハッシュにする・照らし合わせる
   auth/jwt.ts          JWT（jose・HS256・7日）を作る・確かめる。proxy.ts からも使う
   auth/session.ts      JWT を httpOnly の cookie に入れる・消す
@@ -69,6 +72,7 @@ src/app/login・signup/        ← ログイン・新規登録（誰でも登録
 src/app/page.tsx              ← ホーム。ログイン中はメニュー（診断・提案の履歴・みんなの投稿・投稿する）と最近の提案3件
 src/app/result/               ← 診断して履歴に保存し、/history/番号 へ移動する。actions.ts は「行ったことある」の印
 src/app/history/              ← 提案の履歴の一覧・1件の表示（[id]、自分の履歴だけ）・削除
+src/app/stamps/               ← スタンプ帳（スタンプ・称号を選ぶ・行ったことある場所の一覧）
 src/app/posts/                ← みんなの投稿（?tag= でタグ検索）・投稿（posts/new）・削除（自分の投稿だけ）
 src/app/uploads/[fileName]/route.ts ← 投稿の画像をログインした人だけに配る
 src/components/      ← 画面の部品。state は親（ページ）が持ち、部品は props で受け取って表示するだけ
@@ -142,10 +146,22 @@ src/components/      ← 画面の部品。state は親（ページ）が持ち�
   結果ページで保存したら `/history/番号` へ redirect するので、再読み込みしても AI は動かず、同じ結果が重ねて保存されない。
 - メンバーのブランチ `feature/chara-tag`（キャラ表示・ハッシュタグ検索）は、ログイン版にマージして統合した。
 
+## 季節・投稿の活用・スタンプラリー（2026年12月に追加）
+- **季節**: 診断した月（日本時間、自動）で `seasons.json` を見て、見ごろなら +2、休み（closed）なら -4。月は履歴にも保存する。
+  `seasons.json` は一般的に知られた見ごろだけを書いた下書き。**データ担当のメンバーに確認してもらう**（特に休みの時期）。
+- **位置情報は使わない**と決めた（2026年12月）。
+- **行ったことある場所を外す**: 最後の画面のチェックで `/result?...&exclude=visited`。外して5か所未満になるときは外さずに計算する。
+- **結果ページに投稿**: 1位の欄に最新3件、カードに件数。`/posts?spot=id` でその観光地の口コミだけを表示。
+- **ハッシュタグ検索を投稿にも**: 観光地の文で見つからなければ、その観光地への口コミの本文から探す（同じく +3）。
+  アプリにない場所の投稿で見つかったものは、結果ページに別の一覧で出す（順位には入れない）。
+- **スタンプラリー**: 一度でも提案された観光地（`suggested_spots`。履歴を消しても残る）に「行ったことある」を付けるとスタンプ。
+  スタンプは「提案より前に付けた印」も数える。称号は `user_profiles.title_id` に保存し、表示するときに条件を満たしているか確かめ直す。
+- 開発中（npm run dev）にテーブルを足しても、`getDatabase` がテーブルの作りの変化に気づいて用意し直すので、再起動はいらない。
+
 ## まだやっていないこと・検討中のこと
 - README.md がまだ create-next-app の最初のまま。起動手順・Node の版・AI の準備・SESSION_SECRET の作り方を書く予定。
 - 誰でも登録できるので、荒らし対策（ログインや新規登録の回数制限、管理者による投稿の削除）は未実装。
-- 「行ったことある」場所の一覧ページや、診断で行ったことある場所を外すオプションは未実装。
+- 季節の加点（`SEASON_BONUS` = 2）の調整。回答が少ないと、12月は温泉ばかりが上位になることがあった。
 - `BUDGET_PENALTY` の調整。「なるべくお金をかけずに」を選んでも、費用¥¥¥の八景島が3位に入ったことがある。
 - AI が並べ替えた順番と、表示しているマッチ度（ルールの計算による）が食い違う問題。
 - 外からは Cloudflare Tunnel でつないでいる。アプリは `npm run build` → `npm start` で動かし、llama-server は `127.0.0.1` のまま外に出さない。

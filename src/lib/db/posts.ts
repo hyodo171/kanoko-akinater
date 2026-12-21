@@ -4,12 +4,16 @@
 
 import "server-only";
 import { z } from "zod";
+import type { PlacePostForSearch } from "@/lib/hashtags";
 import { TagKeySchema } from "@/lib/tags";
 import type { TagKey } from "@/lib/tags";
 import { getDatabase, runInTransaction } from "./database";
 
 // 一覧に出す投稿の最大の数（新しい順）
 const MAX_LIST_COUNT = 100;
+
+// ハッシュタグ検索に使う投稿の最大の数（新しい順）
+const MAX_SEARCH_COUNT = 2000;
 
 // 画面で使う投稿の形
 export type Post = {
@@ -81,24 +85,8 @@ function readTags(postId: number): TagKey[] {
   return tags;
 }
 
-// 投稿の一覧を、新しい順に返す。
-// tag を指定したときは、そのタグが付いた投稿だけを返す（null なら全部）。
-export function listPosts(tag: TagKey | null): Post[] {
-  const database = getDatabase();
-
-  let rows: unknown[];
-  if (tag === null) {
-    rows = database.prepare(`${SELECT_POSTS_SQL} ORDER BY posts.id DESC LIMIT ?`).all(MAX_LIST_COUNT);
-  } else {
-    rows = database
-      .prepare(
-        `${SELECT_POSTS_SQL}
-         WHERE posts.id IN (SELECT post_id FROM post_tags WHERE tag = ?)
-         ORDER BY posts.id DESC LIMIT ?`,
-      )
-      .all(tag, MAX_LIST_COUNT);
-  }
-
+// データベースから読んだ行を、画面で使う形にする
+function toPosts(rows: unknown[]): Post[] {
   const posts: Post[] = [];
   for (const row of rows) {
     const checked = PostRowSchema.parse(row);
@@ -116,6 +104,97 @@ export function listPosts(tag: TagKey | null): Post[] {
     });
   }
   return posts;
+}
+
+// 投稿の一覧の絞り込み（null なら絞り込まない）
+export type PostFilter = {
+  tag: TagKey | null; // このタグが付いた投稿だけ
+  spotId: string | null; // この観光地への口コミだけ
+};
+
+// 投稿の一覧を、新しい順に返す
+export function listPosts(filter: PostFilter): Post[] {
+  // 条件を1つずつ足していく（値は必ず「?」で渡す）
+  const conditions: string[] = [];
+  const values: (string | number)[] = [];
+  if (filter.tag !== null) {
+    conditions.push("posts.id IN (SELECT post_id FROM post_tags WHERE tag = ?)");
+    values.push(filter.tag);
+  }
+  if (filter.spotId !== null) {
+    conditions.push("posts.spot_id = ?");
+    values.push(filter.spotId);
+  }
+
+  let whereSql = "";
+  if (conditions.length > 0) {
+    whereSql = `WHERE ${conditions.join(" AND ")}`;
+  }
+
+  const rows = getDatabase()
+    .prepare(`${SELECT_POSTS_SQL} ${whereSql} ORDER BY posts.id DESC LIMIT ?`)
+    .all(...values, MAX_LIST_COUNT);
+  return toPosts(rows);
+}
+
+// いくつかの観光地への口コミを、観光地ごとに新しい順でまとめて返す（結果ページで使う）
+export function listPostsForSpots(spotIds: string[]): Map<string, Post[]> {
+  const postsBySpot = new Map<string, Post[]>();
+  if (spotIds.length === 0) {
+    return postsBySpot;
+  }
+
+  // 観光地の数だけ「?」を並べる（例: 3か所なら "?, ?, ?"）
+  const placeholders = spotIds.map(() => "?").join(", ");
+  const rows = getDatabase()
+    .prepare(`${SELECT_POSTS_SQL} WHERE posts.spot_id IN (${placeholders}) ORDER BY posts.id DESC LIMIT ?`)
+    .all(...spotIds, MAX_LIST_COUNT);
+
+  for (const post of toPosts(rows)) {
+    if (post.spotId === null) {
+      continue;
+    }
+    const list = postsBySpot.get(post.spotId) ?? [];
+    list.push(post);
+    postsBySpot.set(post.spotId, list);
+  }
+  return postsBySpot;
+}
+
+// ハッシュタグ検索に使う投稿（新しい順）
+export type PostsForSearch = {
+  spotPosts: { spotId: string; body: string }[]; // 観光地への口コミ
+  placePosts: PlacePostForSearch[]; // アプリにない場所の紹介
+};
+
+const SearchRowSchema = z.object({
+  id: z.number(),
+  spot_id: z.string().nullable(),
+  place_name: z.string().nullable(),
+  place_area: z.string().nullable(),
+  body: z.string(),
+});
+
+export function listPostsForSearch(): PostsForSearch {
+  const rows = getDatabase()
+    .prepare("SELECT id, spot_id, place_name, place_area, body FROM posts ORDER BY id DESC LIMIT ?")
+    .all(MAX_SEARCH_COUNT);
+
+  const result: PostsForSearch = { spotPosts: [], placePosts: [] };
+  for (const row of rows) {
+    const checked = SearchRowSchema.parse(row);
+    if (checked.spot_id !== null) {
+      result.spotPosts.push({ spotId: checked.spot_id, body: checked.body });
+    } else if (checked.place_name !== null) {
+      result.placePosts.push({
+        id: checked.id,
+        placeName: checked.place_name,
+        placeArea: checked.place_area,
+        body: checked.body,
+      });
+    }
+  }
+  return result;
 }
 
 // 投稿を保存して、新しい id を返す。

@@ -32,6 +32,9 @@ export default async function SiteHeader() {
             <Link href="/history" className={menuLink}>
               提案の履歴
             </Link>
+            <Link href="/stamps" className={menuLink}>
+              スタンプ帳
+            </Link>
             <Link href="/posts" className={menuLink}>
               みんなの投稿
             </Link>

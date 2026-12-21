@@ -81,7 +81,39 @@ const CREATE_TABLES_SQL = `
 
   -- 「ある人の履歴を新しい順に」を速くするための索引
   CREATE INDEX IF NOT EXISTS diagnoses_by_user ON diagnoses (user_id, id);
+
+  -- 一度でも提案された観光地（スタンプラリーに使う）
+  -- 提案の履歴を消しても、スタンプが消えないように、履歴とは別に覚えておく
+  CREATE TABLE IF NOT EXISTS suggested_spots (
+    user_id            INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    spot_id            TEXT NOT NULL,
+    first_suggested_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (user_id, spot_id)
+  );
+
+  -- ユーザーごとの設定（今は、投稿の名前の横に付ける称号だけ）
+  CREATE TABLE IF NOT EXISTS user_profiles (
+    user_id  INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    title_id TEXT                                      -- 付けている称号の id（付けていなければ NULL）
+  );
 `;
+
+// スタンプラリーを足す前に保存された提案の履歴から、「提案された観光地」を作っておく。
+// json_each は、JSON の配列を1つずつの行として読む SQLite の関数。
+// INSERT OR IGNORE なので、すでにあるものは何もしない（何回動かしても同じ結果になる）。
+const FILL_SUGGESTED_SPOTS_SQL = `
+  INSERT OR IGNORE INTO suggested_spots (user_id, spot_id, first_suggested_at)
+  SELECT diagnoses.user_id, json_extract(result.value, '$.spotId'), diagnoses.created_at
+  FROM diagnoses, json_each(diagnoses.result_json, '$.results') AS result
+  WHERE json_extract(result.value, '$.spotId') IS NOT NULL
+  ORDER BY diagnoses.id;
+`;
+
+// テーブルを用意する（すでにあれば何もしない）
+function prepareTables(database: DatabaseSync): void {
+  database.exec(CREATE_TABLES_SQL);
+  database.exec(FILL_SUGGESTED_SPOTS_SQL);
+}
 
 // データベースのファイルを開いて、テーブルを用意する
 function openDatabase(): DatabaseSync {
@@ -97,7 +129,7 @@ function openDatabase(): DatabaseSync {
   // ほかの処理が書き込み中なら、最大5秒待つ
   database.exec("PRAGMA busy_timeout = 5000;");
 
-  database.exec(CREATE_TABLES_SQL);
+  prepareTables(database);
   return database;
 }
 
@@ -105,8 +137,12 @@ function openDatabase(): DatabaseSync {
 // 開発中（npm run dev）はファイルを保存するたびにプログラムが読み込み直されるので、
 // 普通の変数に入れておくと、そのたびにデータベースを開き直してしまう。
 // globalThis に入れておけば、読み込み直しても同じものを使い回せる。
+//
+// ただし使い回すと、開発中にテーブルを足しても、作られないままになってしまう。
+// そこで「どの作りでテーブルを用意したか」も一緒に覚えておき、作りが変わっていたら用意し直す。
 type GlobalWithDatabase = typeof globalThis & {
   kankoDatabase?: DatabaseSync;
+  kankoDatabaseTablesSql?: string;
 };
 
 // データベースを返す（まだ開いていなければ開く）
@@ -114,6 +150,10 @@ export function getDatabase(): DatabaseSync {
   const globalObject = globalThis as GlobalWithDatabase;
   if (globalObject.kankoDatabase === undefined) {
     globalObject.kankoDatabase = openDatabase();
+    globalObject.kankoDatabaseTablesSql = CREATE_TABLES_SQL;
+  } else if (globalObject.kankoDatabaseTablesSql !== CREATE_TABLES_SQL) {
+    prepareTables(globalObject.kankoDatabase);
+    globalObject.kankoDatabaseTablesSql = CREATE_TABLES_SQL;
   }
   return globalObject.kankoDatabase;
 }

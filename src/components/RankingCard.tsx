@@ -5,20 +5,33 @@
 // （ボタンの中にボタンは入れられないので、カード全体は <div> にしている）
 // =============================================
 
+import Link from "next/link";
 import type { RankedSpot } from "@/lib/recommend";
 import { getBudgetLabel } from "@/lib/spots";
 import HashtagMatchList from "./HashtagMatchList";
+import SeasonBadges from "./SeasonBadges";
 
 type Props = {
   result: RankedSpot; // 表示する結果
   rank: number; // 順位（1から）
   isSelected: boolean; // 選ばれているかどうか
   isVisited: boolean; // 「行ったことある」にしているかどうか
+  month: number | null; // 季節を考えた月（考えなかったときは null）
+  postCount: number; // この観光地へのみんなの投稿の数
   onClick: () => void; // カードがクリックされたときに呼ぶ関数
   onToggleVisited: () => void; // 「行ったことある」ボタンが押されたときに呼ぶ関数
 };
 
-export default function RankingCard({ result, rank, isSelected, isVisited, onClick, onToggleVisited }: Props) {
+export default function RankingCard({
+  result,
+  rank,
+  isSelected,
+  isVisited,
+  month,
+  postCount,
+  onClick,
+  onToggleVisited,
+}: Props) {
   const spot = result.spot;
 
   // 選ばれているカードは緑の枠にする
@@ -38,7 +51,7 @@ export default function RankingCard({ result, rank, isSelected, isVisited, onCli
   let visitedButtonText = "行ったことある？";
   if (isVisited) {
     visitedButtonClass = "border-sky-600 bg-sky-50 text-sky-800 hover:bg-sky-100";
-    visitedButtonText = "✓ 行ったことある";
+    visitedButtonText = "✓ 行ったことある（スタンプ）";
   }
 
   return (
@@ -61,6 +74,9 @@ export default function RankingCard({ result, rank, isSelected, isVisited, onCli
 
         <p className="mt-2 text-sm leading-6 text-slate-600">{spot.summary}</p>
 
+        {/* 季節の見ごろ・休み */}
+        <SeasonBadges season={result.season} month={month} />
+
         {/* AI が書いたおすすめの理由があるときだけ表示する */}
         {result.reason !== "" && (
           <p className="mt-2 rounded-lg bg-emerald-50 p-2 text-sm leading-6 text-emerald-900">{result.reason}</p>
@@ -70,7 +86,7 @@ export default function RankingCard({ result, rank, isSelected, isVisited, onCli
         <HashtagMatchList matches={result.hashtagMatches} />
       </button>
 
-      <div className="px-4 pb-4">
+      <div className="flex flex-wrap items-center gap-3 px-4 pb-4">
         {/* aria-pressed は「押された状態かどうか」を、画面読み上げソフトに伝える */}
         <button
           type="button"
@@ -80,6 +96,13 @@ export default function RankingCard({ result, rank, isSelected, isVisited, onCli
         >
           {visitedButtonText}
         </button>
+
+        {/* みんなの投稿があれば、その場所の投稿の一覧へ */}
+        {postCount > 0 && (
+          <Link href={`/posts?spot=${spot.id}`} className="text-xs font-bold text-emerald-700 underline">
+            みんなの投稿 {postCount}件
+          </Link>
+        )}
       </div>
     </div>
   );

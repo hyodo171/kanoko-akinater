@@ -1,7 +1,7 @@
 // =============================================
 // ホーム（URL: /）
 //
-// ログインしているとき: メニュー（診断・提案の履歴・みんなの投稿・投稿する）と、最近の提案を出す。
+// ログインしているとき: メニュー（診断・提案の履歴・スタンプ帳・みんなの投稿・投稿する）と、最近の提案を出す。
 // ログインしていないとき: アプリの説明と、ログイン・新規登録のボタンを出す。
 // ログインしたあとはここに戻ってくるので、どの機能へもすぐ移動できる。
 // =============================================
@@ -38,6 +38,12 @@ const menuItems: MenuItem[] = [
     isMain: false,
   },
   {
+    href: "/stamps",
+    title: "スタンプ帳",
+    description: "提案された場所に行くとスタンプがたまり、称号がもらえます。",
+    isMain: false,
+  },
+  {
     href: "/posts",
     title: "みんなの投稿",
     description: "ほかの人の口コミや、おすすめの場所をタグで探せます。",
@@ -51,10 +57,10 @@ const menuItems: MenuItem[] = [
   },
 ];
 
-// メニューのボタンの見た目（一番目立たせるものは緑）
+// メニューのボタンの見た目（一番目立たせるものは緑で、2列ぶんの幅にする）
 function menuClass(isMain: boolean): string {
   if (isMain) {
-    return "block rounded-2xl bg-emerald-700 p-5 text-white shadow-sm hover:bg-emerald-800";
+    return "block rounded-2xl bg-emerald-700 p-5 text-white shadow-sm hover:bg-emerald-800 sm:col-span-2";
   }
   return "block rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-sm hover:border-emerald-600";
 }

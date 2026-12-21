@@ -4,11 +4,16 @@
 // 診断の結果（DiagnosisResult）には、観光地のデータ（説明文や豆知識など）がまるごと入っている。
 // そのまま保存すると大きくなるうえ、観光地のデータを直したときに古い内容が残ってしまう。
 // そこで、保存するときは観光地の id だけにしておき、見るときに spots.json から引き直す。
+// 季節の情報も、保存した月から seasons.json で引き直す。
+//
+// あとから足した項目（month など）は .default() で「古い履歴になければこの値」を決めておく。
+// こうすると、項目を足す前に保存した履歴も、そのまま読める。
 // =============================================
 
 import { z } from "zod";
 import type { DiagnosisResult } from "./diagnose";
 import type { RankedSpot } from "./recommend";
+import { getSeasonInfo } from "./seasons";
 import { findSpot } from "./spots";
 import { TagWeightsSchema } from "./tags";
 
@@ -26,6 +31,19 @@ export const StoredResultSchema = z.object({
   textWeights: TagWeightsSchema.nullable(),
   isAIRecommendation: z.boolean(),
   hashtagSummaries: z.array(z.object({ hashtag: z.string(), spotNames: z.array(z.string()) })),
+  month: z.number().int().min(1).max(12).nullable().default(null),
+  excludedCount: z.number().int().default(0),
+  postPlaceMatches: z
+    .array(
+      z.object({
+        postId: z.number(),
+        placeName: z.string(),
+        placeArea: z.string().nullable(),
+        hashtags: z.array(z.string()),
+        evidence: z.string(),
+      }),
+    )
+    .default([]),
 });
 
 // 保存する形の型（検査表から自動で作る）
@@ -49,6 +67,9 @@ export function toStoredResult(diagnosis: DiagnosisResult): StoredResult {
     textWeights: diagnosis.textWeights,
     isAIRecommendation: diagnosis.isAIRecommendation,
     hashtagSummaries: diagnosis.hashtagSummaries,
+    month: diagnosis.month,
+    excludedCount: diagnosis.excludedCount,
+    postPlaceMatches: diagnosis.postPlaceMatches,
   };
 }
 
@@ -67,6 +88,7 @@ export function fromStoredResult(stored: StoredResult): DiagnosisResult | null {
       matchPercent: item.matchPercent,
       reason: item.reason,
       hashtagMatches: item.hashtagMatches,
+      season: getSeasonInfo(spot.id, stored.month),
     });
   }
 
@@ -79,5 +101,8 @@ export function fromStoredResult(stored: StoredResult): DiagnosisResult | null {
     textWeights: stored.textWeights,
     isAIRecommendation: stored.isAIRecommendation,
     hashtagSummaries: stored.hashtagSummaries,
+    month: stored.month,
+    excludedCount: stored.excludedCount,
+    postPlaceMatches: stored.postPlaceMatches,
   };
 }

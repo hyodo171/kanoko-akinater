@@ -10,11 +10,20 @@ import { primaryButton, secondaryButton } from "./buttonStyles";
 type Props = {
   detailText: string; // 入力されている文字
   onChange: (text: string) => void; // 文字が入力されたときに呼ぶ関数
+  excludeVisited: boolean; // 「行ったことある場所を外す」にチェックが入っているか
+  onExcludeVisitedChange: (checked: boolean) => void; // チェックが変わったときに呼ぶ関数
   onBack: () => void; // 「戻る」を押したときに呼ぶ関数
   onSubmit: () => void; // 「診断結果を見る」を押したときに呼ぶ関数
 };
 
-export default function DetailStep({ detailText, onChange, onBack, onSubmit }: Props) {
+export default function DetailStep({
+  detailText,
+  onChange,
+  excludeVisited,
+  onExcludeVisitedChange,
+  onBack,
+  onSubmit,
+}: Props) {
   return (
     <>
       <p className="text-sm font-bold text-emerald-700">最後に</p>
@@ -31,7 +40,7 @@ export default function DetailStep({ detailText, onChange, onBack, onSubmit }: P
         <p className="font-bold">ハッシュタグ検索が使えます</p>
         <p className="mt-1">
           単語の前に「#」を付けると（例：<span className="font-bold">#アジサイ #大仏</span>
-          ）、観光地の説明や豆知識からその単語を探して、見つかった場所を優先します。
+          ）、観光地の説明や豆知識、みんなの投稿からその単語を探して、見つかった場所を優先します。
         </p>
         <p className="mt-1 text-sky-800">
           ・単語と単語の間は空白で区切ってください　・全角の「＃」でも使えます　・{MAX_HASHTAGS}個まで
@@ -50,6 +59,21 @@ export default function DetailStep({ detailText, onChange, onBack, onSubmit }: P
       <p className="mt-2 text-right text-sm text-slate-500">
         {detailText.length} / {MAX_DETAIL_LENGTH}文字
       </p>
+
+      {/* 提案の条件 */}
+      <label className="mt-4 flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 p-4 text-slate-900 hover:bg-slate-50">
+        <input
+          type="checkbox"
+          checked={excludeVisited}
+          onChange={(event) => onExcludeVisitedChange(event.target.checked)}
+          className="h-5 w-5 accent-emerald-700"
+        />
+        <span>
+          「行ったことある」にした場所は外して提案する
+          <span className="block text-xs text-slate-500">まだ行ったことのない場所に出会いやすくなります</span>
+        </span>
+      </label>
+      <p className="mt-2 text-sm text-slate-500">※ 今の月に見ごろの場所は、少し優先して提案します。</p>
 
       <div className="mt-8 flex gap-3">
         <button type="button" onClick={onBack} className={secondaryButton}>

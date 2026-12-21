@@ -13,9 +13,10 @@ import DeletePostButton from "./DeletePostButton";
 type Props = {
   post: Post;
   canDelete: boolean; // 自分の投稿なら true（消すボタンを出す）
+  titleName: string | null; // 投稿した人が名前の横に付けている称号（なければ null）
 };
 
-export default function PostCard({ post, canDelete }: Props) {
+export default function PostCard({ post, canDelete, titleName }: Props) {
   // 見出しに出す場所の名前と、種類の印
   let title = post.placeName ?? "";
   let area = post.placeArea ?? "";
@@ -30,7 +31,8 @@ export default function PostCard({ post, canDelete }: Props) {
   }
 
   return (
-    <article className="rounded-3xl bg-white p-6 shadow-sm">
+    // id を付けておくと、/posts#post-12 のような URL でこの投稿の場所まで移動できる
+    <article id={`post-${post.id}`} className="scroll-mt-4 rounded-3xl bg-white p-6 shadow-sm">
       <div className="flex flex-wrap items-center gap-2">
         <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${kindClass}`}>{kindLabel}</span>
         <h2 className="text-lg font-bold text-slate-900">{title}</h2>
@@ -38,6 +40,9 @@ export default function PostCard({ post, canDelete }: Props) {
       </div>
 
       <p className="mt-1 text-xs text-slate-500">
+        {titleName !== null && (
+          <span className="mr-1 rounded-full bg-violet-50 px-2 py-0.5 font-bold text-violet-700">{titleName}</span>
+        )}
         {post.username} さん・{formatJapanTime(post.createdAt)}
       </p>
 

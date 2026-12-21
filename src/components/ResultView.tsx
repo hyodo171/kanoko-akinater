@@ -15,8 +15,11 @@ import { getBudgetLabel } from "@/lib/spots";
 import { tagList } from "@/lib/tags";
 import type { TagWeights } from "@/lib/tags";
 import { primaryButton, secondaryButton } from "./buttonStyles";
+import type { SpotPostPreview } from "@/lib/spotPostPreview";
 import HashtagMatchList from "./HashtagMatchList";
 import RankingCard from "./RankingCard";
+import SeasonBadges from "./SeasonBadges";
+import SpotPostList from "./SpotPostList";
 
 // 地図はブラウザの中でしか動かないので、サーバーでは作らない（ssr: false）
 const SpotMap = dynamic(() => import("./SpotMap"), {
@@ -34,6 +37,7 @@ export type SavedInfo = {
 type Props = {
   diagnosis: DiagnosisResult; // 診断結果
   visitedSpotIds: string[]; // 「行ったことある」にしている観光地の id（ページを開いた時点のもの）
+  spotPosts: SpotPostPreview[]; // 結果の観光地それぞれへの、みんなの投稿
   savedInfo?: SavedInfo; // 履歴から開いたときだけ渡す（? は「渡さなくてもよい」という意味）
 };
 
@@ -70,7 +74,7 @@ function describeHashtagSummary(summary: HashtagSummary): string {
   return `${shownNames} で見つかりました`;
 }
 
-export default function ResultView({ diagnosis, visitedSpotIds, savedInfo }: Props) {
+export default function ResultView({ diagnosis, visitedSpotIds, spotPosts, savedInfo }: Props) {
   // 一覧で選ばれている観光地の id（何も選んでいなければ null）
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -79,6 +83,9 @@ export default function ResultView({ diagnosis, visitedSpotIds, savedInfo }: Pro
 
   // 「行ったことある」を保存できなかったときのお知らせ（なければ ""）
   const [visitedError, setVisitedError] = useState("");
+
+  // スタンプや称号を手に入れたときのお知らせ（なければ ""）
+  const [stampMessage, setStampMessage] = useState("");
 
   // 「行ったことある」ボタンが押されたとき
   async function handleToggleVisited(spotId: string) {
@@ -92,10 +99,18 @@ export default function ResultView({ diagnosis, visitedSpotIds, savedInfo }: Pro
       setVisitedIds([...visitedIds, spotId]);
     }
     setVisitedError("");
+    setStampMessage("");
 
     // サーバーに保存する。失敗したら画面を元に戻す
     try {
-      await setVisited(spotId, !wasVisited);
+      const result = await setVisited(spotId, !wasVisited);
+      if (result.stampAdded) {
+        let message = "スタンプゲット！";
+        if (result.newTitleNames.length > 0) {
+          message += ` 称号「${result.newTitleNames.join("」「")}」を手に入れました。スタンプ帳で付けられます。`;
+        }
+        setStampMessage(message);
+      }
     } catch (error) {
       console.error(error);
       setVisitedIds(previousIds);
@@ -106,6 +121,11 @@ export default function ResultView({ diagnosis, visitedSpotIds, savedInfo }: Pro
   const results = diagnosis.results;
   const best = results[0]; // 1位
   const bestSpot = best.spot;
+
+  // 観光地の id から、その観光地への投稿を探す
+  function findSpotPosts(spotId: string): SpotPostPreview | undefined {
+    return spotPosts.find((item) => item.spotId === spotId);
+  }
 
   // 文章から読み取った好み（読み取れていなければ空の配列）
   let textWeightLabels: string[] = [];
@@ -164,6 +184,9 @@ export default function ResultView({ diagnosis, visitedSpotIds, savedInfo }: Pro
             <p className="mt-4 rounded-2xl bg-emerald-50 p-4 leading-7 text-emerald-900">{best.reason}</p>
           )}
 
+          {/* 1位の季節の見ごろ・休み */}
+          <SeasonBadges season={best.season} month={diagnosis.month} />
+
           {/* 1位で見つかったハッシュタグ */}
           <HashtagMatchList matches={best.hashtagMatches} />
 
@@ -174,6 +197,23 @@ export default function ResultView({ diagnosis, visitedSpotIds, savedInfo }: Pro
               <li key={fact}>{fact}</li>
             ))}
           </ul>
+
+          {/* 1位へのみんなの投稿 */}
+          <SpotPostList preview={findSpotPosts(bestSpot.id)} />
+
+          {/* どの条件で選んだか（季節・行ったことある場所） */}
+          <div className="mt-4 flex flex-wrap gap-2">
+            {diagnosis.month !== null && (
+              <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">
+                {diagnosis.month}月の見ごろを考えて提案しました
+              </span>
+            )}
+            {diagnosis.excludedCount > 0 && (
+              <span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-bold text-sky-800">
+                行ったことある {diagnosis.excludedCount}か所を外して提案しました
+              </span>
+            )}
+          </div>
 
           {/* どうやって選んだか */}
           {diagnosis.isAIRecommendation && (
@@ -208,6 +248,25 @@ export default function ResultView({ diagnosis, visitedSpotIds, savedInfo }: Pro
               </ul>
             </div>
           )}
+
+          {/* ハッシュタグが見つかった「アプリにない場所」の投稿 */}
+          {diagnosis.postPlaceMatches.length > 0 && (
+            <div className="mt-4 rounded-2xl bg-amber-50 p-4">
+              <p className="text-sm font-bold text-amber-800">みんなの投稿で見つかった、アプリにない場所</p>
+              <ul className="mt-2 space-y-2 text-sm text-amber-900">
+                {diagnosis.postPlaceMatches.map((match) => (
+                  <li key={match.postId}>
+                    <Link href={`/posts#post-${match.postId}`} className="font-bold underline">
+                      {match.placeName}
+                    </Link>
+                    {match.placeArea !== null && <span className="text-amber-800">（{match.placeArea}）</span>}
+                    <span className="ml-1">{match.hashtags.map((hashtag) => `#${hashtag}`).join(" ")}</span>
+                    <p className="text-amber-800">「{match.evidence}」</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </section>
 
         {/* 地図（左）とランキング（右） */}
@@ -217,6 +276,15 @@ export default function ResultView({ diagnosis, visitedSpotIds, savedInfo }: Pro
           </div>
 
           <ol className="grid gap-3">
+            {/* role="status" は「変わったら読み上げてほしいお知らせ」という意味 */}
+            {stampMessage !== "" && (
+              <li role="status" className="rounded-xl bg-violet-50 p-3 text-sm font-bold text-violet-800">
+                {stampMessage}{" "}
+                <Link href="/stamps" className="underline">
+                  スタンプ帳を見る
+                </Link>
+              </li>
+            )}
             {visitedError !== "" && (
               <li role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
                 {visitedError}
@@ -229,6 +297,8 @@ export default function ResultView({ diagnosis, visitedSpotIds, savedInfo }: Pro
                   rank={index + 1}
                   isSelected={selectedId === result.spot.id}
                   isVisited={visitedIds.includes(result.spot.id)}
+                  month={diagnosis.month}
+                  postCount={findSpotPosts(result.spot.id)?.totalCount ?? 0}
                   onClick={() => setSelectedId(result.spot.id)}
                   onToggleVisited={() => handleToggleVisited(result.spot.id)}
                 />

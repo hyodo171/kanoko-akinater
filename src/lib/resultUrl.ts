@@ -2,7 +2,8 @@
 // 診断ページ → 結果ページ への回答の受け渡し
 //
 // 回答は URL に入れて渡す。例:
-//   /result?history=[{"questionId":"r_companion","answer":"option0","note":""},...]&detail=温泉
+//   /result?history=[{"questionId":"r_companion","answer":"option0","note":""},...]&detail=温泉&exclude=visited
+// exclude=visited は「行ったことある場所を外す」を選んだときだけ付ける。
 // URL に入っているので、ページを再読み込みしても結果が消えない。
 // =============================================
 
@@ -11,7 +12,7 @@ import type { AnsweredQuestion } from "./questions";
 import { HistorySchema } from "./historySchema";
 
 // 回答から、結果ページの URL を作る（診断ページで使う）
-export function createResultUrl(history: AnsweredQuestion[], detailText: string): string {
+export function createResultUrl(history: AnsweredQuestion[], detailText: string, excludeVisited: boolean): string {
   const params = new URLSearchParams();
 
   // 配列を JSON という文字の形に変換して入れる
@@ -19,6 +20,10 @@ export function createResultUrl(history: AnsweredQuestion[], detailText: string)
 
   if (detailText.trim() !== "") {
     params.set("detail", detailText);
+  }
+
+  if (excludeVisited) {
+    params.set("exclude", "visited");
   }
 
   return `/result?${params.toString()}`;
@@ -66,4 +71,9 @@ export function parseDetail(text: string | string[] | undefined): string {
     return "";
   }
   return text.slice(0, MAX_DETAIL_LENGTH);
+}
+
+// URL の "exclude" から、「行ったことある場所を外す」を選んだかを読む（結果ページで使う）
+export function parseExcludeVisited(text: string | string[] | undefined): boolean {
+  return text === "visited";
 }

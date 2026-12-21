@@ -3,6 +3,8 @@
 //
 // 最後の自由入力に「#アジサイ」のように書かれた単語を取り出し、
 // 観光地の名前・短い紹介文・豆知識・長い説明文の中から探す。
+// 観光地の文で見つからなかったときは、その観光地への「みんなの投稿」の本文からも探す。
+// アプリにない場所の投稿（新しい場所の紹介）で見つかったものは、別の一覧として返す。
 // AI は使わず、文字が含まれているかどうかだけで決めるので、いつも同じ結果になる。
 // =============================================
 
@@ -22,6 +24,26 @@ export type HashtagSummary = {
   hashtag: string; // 書かれたハッシュタグ
   spotNames: string[]; // 見つかった観光地の名前（見つからなければ空の配列）
 };
+
+// アプリにない場所の投稿で、ハッシュタグが見つかったときの記録
+export type PostPlaceMatch = {
+  postId: number;
+  placeName: string; // 投稿された場所の名前
+  placeArea: string | null; // 市区町村（書かれていなければ null）
+  hashtags: string[]; // 見つかったハッシュタグ
+  evidence: string; // 見つかった文（最初に見つかったもの）
+};
+
+// 検索に使う「アプリにない場所の投稿」の形
+export type PlacePostForSearch = {
+  id: number;
+  placeName: string;
+  placeArea: string | null;
+  body: string;
+};
+
+// 見つかった文として見せる長さの上限（長い文は、ここで切って「…」を付ける）
+const MAX_EVIDENCE_LENGTH = 80;
 
 // ---------- ハッシュタグを取り出す ----------
 
@@ -77,6 +99,33 @@ function containsWord(text: string, word: string): boolean {
 
 // ---------- 観光地の中から探す ----------
 
+// 文章を「。」や改行で区切り、単語が入っている最初の1文を返す（なければ null）
+function findSentence(text: string, word: string): string | null {
+  // [。！？!?\n] は「。・！・？・改行のどれか」で区切るという意味
+  const sentences = text.split(/[。！？!?\n]/);
+  for (const sentence of sentences) {
+    const trimmed = sentence.trim();
+    if (trimmed !== "" && containsWord(trimmed, word)) {
+      if (trimmed.length > MAX_EVIDENCE_LENGTH) {
+        return `${trimmed.slice(0, MAX_EVIDENCE_LENGTH)}…`;
+      }
+      return trimmed;
+    }
+  }
+  return null;
+}
+
+// ハッシュタグ1つを、観光地への投稿の本文の中から探す（見つかったら、見せる文を返す）
+function findInPosts(postTexts: string[], hashtag: string): string | null {
+  for (const text of postTexts) {
+    const sentence = findSentence(text, hashtag);
+    if (sentence !== null) {
+      return `みんなの投稿より「${sentence}」`;
+    }
+  }
+  return null;
+}
+
 // ハッシュタグ1つを、観光地1か所の中から探す。
 // 見つかったら「どの文で見つかったか」を返し、見つからなければ null を返す。
 // 利用者に見せる文として一番わかりやすいものから順に探す（豆知識 → 紹介文 → 名前 → 説明文）。
@@ -107,11 +156,16 @@ function findInSpot(spot: Spot, hashtag: string): string | null {
 }
 
 // 観光地1か所で見つかったハッシュタグを、すべて集める
-export function findHashtagMatches(spot: Spot, hashtags: string[]): HashtagMatch[] {
+// postTexts: この観光地への「みんなの投稿」の本文（渡さなければ、投稿からは探さない）
+export function findHashtagMatches(spot: Spot, hashtags: string[], postTexts: string[] = []): HashtagMatch[] {
   const matches: HashtagMatch[] = [];
 
   for (const hashtag of hashtags) {
-    const evidence = findInSpot(spot, hashtag);
+    // 観光地の文で見つからなければ、投稿の本文から探す
+    let evidence = findInSpot(spot, hashtag);
+    if (evidence === null) {
+      evidence = findInPosts(postTexts, hashtag);
+    }
     if (evidence !== null) {
       matches.push({ hashtag, evidence });
     }
@@ -121,13 +175,19 @@ export function findHashtagMatches(spot: Spot, hashtags: string[]): HashtagMatch
 }
 
 // ハッシュタグごとに、見つかった観光地の名前をまとめる（結果ページの表示に使う）
-export function summarizeHashtags(hashtags: string[], allSpots: Spot[]): HashtagSummary[] {
+// postTextsBySpot: 観光地の id ごとの「みんなの投稿」の本文（渡さなければ、投稿からは探さない）
+export function summarizeHashtags(
+  hashtags: string[],
+  allSpots: Spot[],
+  postTextsBySpot: Map<string, string[]> = new Map(),
+): HashtagSummary[] {
   const summaries: HashtagSummary[] = [];
 
   for (const hashtag of hashtags) {
     const spotNames: string[] = [];
     for (const spot of allSpots) {
-      if (findInSpot(spot, hashtag) !== null) {
+      const postTexts = postTextsBySpot.get(spot.id) ?? [];
+      if (findInSpot(spot, hashtag) !== null || findInPosts(postTexts, hashtag) !== null) {
         spotNames.push(spot.name);
       }
     }
@@ -135,4 +195,42 @@ export function summarizeHashtags(hashtags: string[], allSpots: Spot[]): Hashtag
   }
 
   return summaries;
+}
+
+// アプリにない場所の投稿の中から、ハッシュタグが見つかったものを集める（新しい投稿から順に）
+export function findPostPlaceMatches(hashtags: string[], posts: PlacePostForSearch[]): PostPlaceMatch[] {
+  const matches: PostPlaceMatch[] = [];
+  if (hashtags.length === 0) {
+    return matches;
+  }
+
+  for (const post of posts) {
+    // 場所の名前・市区町村・本文をまとめて1つの文章として探す
+    const searchText = `${post.placeName}\n${post.placeArea ?? ""}\n${post.body}`;
+
+    const foundHashtags: string[] = [];
+    let evidence = "";
+    for (const hashtag of hashtags) {
+      const sentence = findSentence(searchText, hashtag);
+      if (sentence === null) {
+        continue;
+      }
+      foundHashtags.push(hashtag);
+      if (evidence === "") {
+        evidence = sentence;
+      }
+    }
+
+    if (foundHashtags.length > 0) {
+      matches.push({
+        postId: post.id,
+        placeName: post.placeName,
+        placeArea: post.placeArea,
+        hashtags: foundHashtags,
+        evidence,
+      });
+    }
+  }
+
+  return matches;
 }

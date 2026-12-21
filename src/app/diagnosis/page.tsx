@@ -52,6 +52,9 @@ export default function DiagnosisPage() {
   // 自由入力の文字
   const [detailText, setDetailText] = useState("");
 
+  // 「行ったことある場所を外す」にチェックが入っているか
+  const [excludeVisited, setExcludeVisited] = useState(false);
+
   // ---------- ボタンなどを操作したときの処理 ----------
 
   // 「次へ」を押したとき
@@ -108,7 +111,7 @@ export default function DiagnosisPage() {
 
   // 「診断結果を見る」を押したとき
   function handleSubmit() {
-    const url = createResultUrl(history, detailText);
+    const url = createResultUrl(history, detailText, excludeVisited);
     router.push(url); // 結果ページへ移動する
   }
 
@@ -118,7 +121,14 @@ export default function DiagnosisPage() {
   if (isDetailStep) {
     return (
       <PageContainer>
-        <DetailStep detailText={detailText} onChange={setDetailText} onBack={handleBack} onSubmit={handleSubmit} />
+        <DetailStep
+          detailText={detailText}
+          onChange={setDetailText}
+          excludeVisited={excludeVisited}
+          onExcludeVisitedChange={setExcludeVisited}
+          onBack={handleBack}
+          onSubmit={handleSubmit}
+        />
       </PageContainer>
     );
   }

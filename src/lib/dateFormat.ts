@@ -18,3 +18,9 @@ export function formatJapanTime(databaseTime: string): string {
     minute: "2-digit",
   });
 }
+
+// 今の月（1〜12）を、日本時間で返す（サーバーのパソコンの時計の設定に関係なく、日本の月になる）
+export function getJapanMonth(): number {
+  const text = new Date().toLocaleString("en-US", { timeZone: "Asia/Tokyo", month: "numeric" });
+  return Number(text);
+}

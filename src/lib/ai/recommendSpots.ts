@@ -19,7 +19,30 @@ const SYSTEM_PROMPT = `あなたは神奈川県の旅行プランナーです。
 - 「好みの重み」はプラスほど好き、マイナスほど避けたいという意味
 - 予算が決まっているときは、費用がそれを超える場所はなるべく避ける
 - 利用者が書いた文章の細かい希望（例: あまり歩きたくない）も考える
-- 「ハッシュタグが見つかった観光地」は、利用者がはっきり希望したものなので、なるべく上に置く`;
+- 「ハッシュタグが見つかった観光地」は、利用者がはっきり希望したものなので、なるべく上に置く
+- 「今の季節」で見ごろの観光地は少し上に、休みの観光地はなるべく下に置く`;
+
+// 候補のうち、今の月に見ごろ・休みの観光地を「- id: 見ごろ（アジサイ）」の形の行にする
+function describeSeasons(candidates: RankedSpot[]): string {
+  const lines: string[] = [];
+  for (const candidate of candidates) {
+    const parts: string[] = [];
+    if (candidate.season.highlights.length > 0) {
+      parts.push(`見ごろ（${candidate.season.highlights.join("・")}）`);
+    }
+    if (candidate.season.closedNote !== null) {
+      parts.push(`休み（${candidate.season.closedNote}）`);
+    }
+    if (parts.length > 0) {
+      lines.push(`- ${candidate.spot.id}: ${parts.join(" ")}`);
+    }
+  }
+
+  if (lines.length === 0) {
+    return "（なし）";
+  }
+  return lines.join("\n");
+}
 
 // 候補のうち、ハッシュタグが見つかった観光地を「- id: #アジサイ #大仏」の形の行にする
 function describeHashtagMatches(candidates: RankedSpot[]): string {
@@ -46,6 +69,7 @@ export async function recommendSpotsByAI(
   preferences: Preferences,
   ruleResults: RankedSpot[],
   count: number,
+  month: number | null, // 季節を考える月（考えないなら null）
 ): Promise<RankedSpot[] | null> {
   // ルールの上位を候補にする
   const candidates = ruleResults.slice(0, CANDIDATE_COUNT);
@@ -67,6 +91,9 @@ ${detailText.trim() === "" ? "（なし）" : detailText}
 
 ## ハッシュタグが見つかった観光地
 ${describeHashtagMatches(candidates)}
+
+## 今の季節（${month === null ? "考えない" : `${month}月`}）に見ごろ・休みの観光地
+${describeSeasons(candidates)}
 
 ## 好みの重み（回答と文章から計算したもの）
 ${describeWeights(preferences.weights)}

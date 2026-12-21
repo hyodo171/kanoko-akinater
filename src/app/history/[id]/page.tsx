@@ -9,6 +9,7 @@ import { toAnswerLines } from "@/lib/answerLines";
 import { requireUser } from "@/lib/auth/currentUser";
 import { formatJapanTime } from "@/lib/dateFormat";
 import { findDiagnosis } from "@/lib/db/diagnoses";
+import { buildSpotPostPreviews } from "@/lib/db/spotPostPreviews";
 import { getVisitedSpotIds } from "@/lib/db/visits";
 import { fromStoredResult } from "@/lib/diagnosisRecord";
 
@@ -37,6 +38,7 @@ export default async function HistoryDetailPage(props: PageProps<"/history/[id]"
     <ResultView
       diagnosis={diagnosis}
       visitedSpotIds={getVisitedSpotIds(user.id)}
+      spotPosts={buildSpotPostPreviews(diagnosis.results.map((result) => result.spot.id))}
       savedInfo={{
         savedAtLabel: formatJapanTime(saved.createdAt),
         answerLines: toAnswerLines(saved.answers),
