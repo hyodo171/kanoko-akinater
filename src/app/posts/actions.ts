@@ -1,14 +1,16 @@
 // =============================================
-// 投稿の Server Function（投稿する・消す）
+// 投稿の Server Function（場所を確かめる・投稿する・消す）
 // =============================================
 
 "use server";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { matchPlace } from "@/lib/ai/matchPlace";
 import { getCurrentUser } from "@/lib/auth/currentUser";
 import { createPost, deletePost, findPostOwner } from "@/lib/db/posts";
 import { getText, getTextList } from "@/lib/formData";
+import type { PlaceCheck } from "@/lib/placeMatch";
 import { MAX_PLACE_AREA_LENGTH, MAX_PLACE_NAME_LENGTH, MAX_POST_BODY_LENGTH } from "@/lib/postLimits";
 import { findSpot } from "@/lib/spots";
 import { TagKeySchema } from "@/lib/tags";
@@ -19,6 +21,31 @@ import { deleteImage, saveImage } from "@/lib/uploads";
 export type PostFormResult = {
   error: string;
 };
+
+// 場所を確かめた結果（エラーのときは error が入る）
+export type PlaceCheckResult = PlaceCheck | { kind: "error"; error: string };
+
+// 書かれた場所の名前が、アプリの観光地のどれか（またはアプリにない新しい場所か）を確かめる。
+// 投稿フォームで、場所の名前を書き終えたときに呼ばれる。名前で決まらなければ AI に聞く。
+export async function checkPlace(placeName: string, placeArea: string): Promise<PlaceCheckResult> {
+  // ログインしている人だけ（だれでも AI を使えないようにする）
+  const user = await getCurrentUser();
+  if (user === null) {
+    return { kind: "error", error: "ログインが切れています。ログインし直してください。" };
+  }
+
+  // ブラウザから届く値は、文字かどうかと長さを必ず確かめる
+  if (typeof placeName !== "string" || typeof placeArea !== "string") {
+    return { kind: "error", error: "場所の名前が正しくありません。" };
+  }
+  const name = placeName.trim();
+  const area = placeArea.trim();
+  if (name === "" || name.length > MAX_PLACE_NAME_LENGTH || area.length > MAX_PLACE_AREA_LENGTH) {
+    return { kind: "error", error: `場所の名前を${MAX_PLACE_NAME_LENGTH}文字以内で入力してください。` };
+  }
+
+  return await matchPlace(name, area);
+}
 
 // 投稿する
 export async function submitPost(formData: FormData): Promise<PostFormResult> {
@@ -93,8 +120,9 @@ export async function submitPost(formData: FormData): Promise<PostFormResult> {
 
   // ---------- 保存 ----------
 
+  let postId: number;
   try {
-    createPost({
+    postId = createPost({
       userId: user.id,
       spotId: spotId,
       placeName: placeName,
@@ -112,8 +140,8 @@ export async function submitPost(formData: FormData): Promise<PostFormResult> {
     return { error: "保存できませんでした。もう一度試してください。" };
   }
 
-  // 投稿の一覧へ移動する（redirect は try の外で使う）
-  redirect("/posts");
+  // 「投稿しました」の画面へ移動する（redirect は try の外で使う）
+  redirect(`/posts/done/${postId}`);
 }
 
 // 投稿を消す（自分の投稿だけ）

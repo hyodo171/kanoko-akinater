@@ -4,13 +4,18 @@
 // ログインのフォームと違い、useActionState ではなく onSubmit で送っている。
 // React の <form action> は、送ったあとに入力欄を空に戻すので、
 // エラーのとき、書いた本文や選んだタグが消えてしまうため。
+//
+// 場所は、名前を書くだけでよい。書き終えたら（入力欄から離れたら）サーバーで確かめて、
+// アプリの観光地なら「その観光地の口コミ」、なければ「新しい場所」として投稿する。
+// 名前で決まらないときは、サーバーが AI に聞く。
 // =============================================
 
 "use client";
 
 import { useState, useTransition } from "react";
 import type { FormEvent } from "react";
-import { submitPost } from "@/app/posts/actions";
+import { checkPlace, submitPost } from "@/app/posts/actions";
+import type { PlaceCheck } from "@/lib/placeMatch";
 import {
   MAX_IMAGE_MEGABYTES,
   MAX_PLACE_AREA_LENGTH,
@@ -20,6 +25,7 @@ import {
 import { tagList } from "@/lib/tags";
 import { primaryButton } from "./buttonStyles";
 import { errorMessage, fieldLabel, textInput } from "./formStyles";
+import PlaceCheckPanel, { NEW_PLACE } from "./PlaceCheckPanel";
 
 // 観光地の選択肢（地域ごとのまとまり）
 export type SpotOptionGroup = {
@@ -31,13 +37,81 @@ type Props = {
   spotGroups: SpotOptionGroup[];
 };
 
+// 確かめた結果と、それがどの入力に対する結果か
+type CheckedPlace = {
+  key: string; // 確かめたときの「名前＋市区町村」
+  check: PlaceCheck;
+};
+
+// 名前と市区町村から、確かめ直しが必要かを見分けるための文字を作る
+function makePlaceKey(placeName: string, placeArea: string): string {
+  return `${placeName.trim()}\n${placeArea.trim()}`;
+}
+
+// 投稿する前に、利用者に結果を見て確かめてもらう必要があるか
+// （AI の判断はまちがうことがあり、候補がいくつかのときは選んでもらう必要がある）
+function needsConfirmation(check: PlaceCheck): boolean {
+  if (check.kind === "choices") {
+    return true;
+  }
+  return check.kind === "spot" && check.reason === "ai";
+}
+
+// 確かめた結果から、最初に選んでおくもの（観光地の id か NEW_PLACE。候補がいくつかなら "" = まだ）
+function getDefaultSelection(check: PlaceCheck): string {
+  if (check.kind === "spot") {
+    return check.spot.id;
+  }
+  if (check.kind === "new") {
+    return NEW_PLACE;
+  }
+  return "";
+}
+
 export default function PostForm({ spotGroups }: Props) {
-  // 「既存の観光地への口コミ」か「新しい場所の紹介」か
-  const [placeType, setPlaceType] = useState<"spot" | "new">("spot");
+  // 場所の名前と市区町村（入力欄の中身）
+  const [placeName, setPlaceName] = useState("");
+  const [placeArea, setPlaceArea] = useState("");
+  // 場所を確かめた結果（まだなら null）
+  const [checked, setChecked] = useState<CheckedPlace | null>(null);
+  // どの場所として投稿するか（観光地の id か NEW_PLACE。まだなら ""）
+  const [selection, setSelection] = useState("");
+  // 場所を確かめている途中か
+  const [isChecking, setIsChecking] = useState(false);
   // エラーの文（なければ ""）
   const [error, setError] = useState("");
   // useTransition は「送信中かどうか」を教えてくれる道具。startTransition の中で送る
   const [isPending, startTransition] = useTransition();
+
+  const currentKey = makePlaceKey(placeName, placeArea);
+  // 確かめた結果が、いまの入力に対するものか（名前を書き換えたら、確かめ直す）
+  const isCheckFresh = checked !== null && checked.key === currentKey;
+
+  // サーバーで場所を確かめる。確かめた結果を返す。失敗したら null
+  async function runCheck(): Promise<PlaceCheck | null> {
+    if (placeName.trim() === "") {
+      return null;
+    }
+    setIsChecking(true);
+    const result = await checkPlace(placeName, placeArea);
+    setIsChecking(false);
+
+    if (result.kind === "error") {
+      setError(result.error);
+      return null;
+    }
+    setChecked({ key: currentKey, check: result });
+    setSelection(getDefaultSelection(result));
+    setError("");
+    return result;
+  }
+
+  // 名前や市区町村の入力欄から離れたときに、まだ確かめていなければ確かめる
+  function handlePlaceBlur() {
+    if (!isCheckFresh && !isChecking) {
+      void runCheck(); // void は「終わるのを待たない」という印
+    }
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     // ブラウザが普通にフォームを送ってページを移動するのを止める
@@ -47,6 +121,33 @@ export default function PostForm({ spotGroups }: Props) {
     const formData = new FormData(event.currentTarget);
 
     startTransition(async () => {
+      // まだ場所を確かめていなければ、ここで確かめる
+      let finalSelection = selection;
+      if (!isCheckFresh) {
+        const check = await runCheck();
+        if (check === null) {
+          return;
+        }
+        // AI の判断や、候補がいくつかあるときは、結果を見てもらってから投稿する
+        if (needsConfirmation(check)) {
+          setError("場所を確かめました。上の内容でよければ、もう一度「投稿する」を押してください。");
+          return;
+        }
+        finalSelection = getDefaultSelection(check);
+      }
+      if (finalSelection === "") {
+        setError("どの場所の投稿かを選んでから、もう一度「投稿する」を押してください。");
+        return;
+      }
+
+      // どの場所として投稿するかを、フォームの値に足す
+      if (finalSelection === NEW_PLACE) {
+        formData.set("placeType", "new");
+      } else {
+        formData.set("placeType", "spot");
+        formData.set("spotId", finalSelection);
+      }
+
       // 成功したときは、サーバー側でページが移動する（ここには戻ってこない）
       const result = await submitPost(formData);
       setError(result.error);
@@ -55,71 +156,50 @@ export default function PostForm({ spotGroups }: Props) {
 
   return (
     <form onSubmit={handleSubmit} className="mt-6 grid gap-6">
-      {/* ---------- 何について投稿するか ---------- */}
-      <fieldset className="grid gap-2">
-        <legend className="text-sm font-bold text-slate-700">何について投稿しますか？</legend>
-        <label className="flex items-center gap-2 text-slate-700">
-          <input
-            type="radio"
-            name="placeType"
-            value="spot"
-            checked={placeType === "spot"}
-            onChange={() => setPlaceType("spot")}
-          />
-          アプリにある観光地の口コミ
-        </label>
-        <label className="flex items-center gap-2 text-slate-700">
-          <input
-            type="radio"
-            name="placeType"
-            value="new"
-            checked={placeType === "new"}
-            onChange={() => setPlaceType("new")}
-          />
-          アプリにない新しい場所の紹介
-        </label>
-      </fieldset>
-
-      {/* 既存の観光地を選ぶ */}
-      {placeType === "spot" && (
+      {/* ---------- 場所 ---------- */}
+      <div className="grid gap-4">
         <label className={fieldLabel}>
-          観光地
-          <select name="spotId" required defaultValue="" className={textInput}>
-            <option value="" disabled>
-              選んでください
-            </option>
-            {/* optgroup は、選択肢を見出しごとにまとめるタグ */}
-            {spotGroups.map((group) => (
-              <optgroup key={group.regionLabel} label={group.regionLabel}>
-                {group.spots.map((spot) => (
-                  <option key={spot.id} value={spot.id}>
-                    {spot.name}（{spot.area}）
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
+          どこについての投稿ですか？（場所の名前）
+          <input
+            name="placeName"
+            required
+            maxLength={MAX_PLACE_NAME_LENGTH}
+            value={placeName}
+            onChange={(event) => setPlaceName(event.target.value)}
+            onBlur={handlePlaceBlur}
+            placeholder="例: 長谷寺、江ノ島、近所の〇〇カフェ"
+            className={textInput}
+          />
         </label>
-      )}
+        <label className={fieldLabel}>
+          市区町村（分かれば）
+          <input
+            name="placeArea"
+            maxLength={MAX_PLACE_AREA_LENGTH}
+            value={placeArea}
+            onChange={(event) => setPlaceArea(event.target.value)}
+            onBlur={handlePlaceBlur}
+            placeholder="例: 鎌倉市"
+            className={textInput}
+          />
+        </label>
+        <p className="text-xs text-slate-500">
+          アプリにある観光地なら、その観光地の口コミになります。ない場所なら、新しい場所として紹介されます。
+        </p>
 
-      {/* 新しい場所を書く */}
-      {placeType === "new" && (
-        <div className="grid gap-4">
-          <label className={fieldLabel}>
-            場所の名前
-            <input name="placeName" required maxLength={MAX_PLACE_NAME_LENGTH} className={textInput} />
-          </label>
-          <label className={fieldLabel}>
-            市区町村（分かれば）
-            <input
-              name="placeArea"
-              maxLength={MAX_PLACE_AREA_LENGTH}
-              placeholder="例: 鎌倉市"
-              className={textInput}
-            />
-          </label>
-        </div>
-      )}
+        {isChecking && (
+          <p className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">場所を確かめています…</p>
+        )}
+        {!isChecking && isCheckFresh && (
+          <PlaceCheckPanel
+            check={checked.check}
+            placeName={placeName.trim()}
+            selection={selection}
+            onSelect={setSelection}
+            spotGroups={spotGroups}
+          />
+        )}
+      </div>
 
       {/* ---------- 本文 ---------- */}
       <label className={fieldLabel}>
@@ -167,7 +247,7 @@ export default function PostForm({ spotGroups }: Props) {
         </p>
       )}
 
-      <button type="submit" disabled={isPending} className={primaryButton}>
+      <button type="submit" disabled={isPending || isChecking} className={primaryButton}>
         {isPending ? "投稿中…" : "投稿する"}
       </button>
     </form>

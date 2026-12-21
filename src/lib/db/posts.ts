@@ -197,6 +197,15 @@ export function listPostsForSearch(): PostsForSearch {
   return result;
 }
 
+// 自分の投稿を1件だけ返す（他の人の投稿や、ない番号なら undefined）。「投稿しました」の画面で使う。
+export function findOwnPost(userId: number, postId: number): Post | undefined {
+  const rows = getDatabase()
+    .prepare(`${SELECT_POSTS_SQL} WHERE posts.id = ? AND posts.user_id = ?`)
+    .all(postId, userId);
+  const posts = toPosts(rows);
+  return posts[0]; // 見つからなければ、空の配列の [0] なので undefined になる
+}
+
 // 投稿を保存して、新しい id を返す。
 // 投稿とタグは、トランザクションでまとめて保存する（途中で失敗したら全部取り消す）。
 export function createPost(post: NewPost): number {

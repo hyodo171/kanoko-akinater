@@ -31,6 +31,7 @@ export default async function NewPostPage() {
       <h1 className="text-2xl font-bold text-slate-900">旅行先を投稿する</h1>
       <p className="mt-2 text-sm text-slate-600">
         行ってよかった観光地の口コミや、アプリにないおすすめの場所を教えてください。
+        場所は名前を書くだけで、アプリにある観光地かどうかを自動で仕分けます。
       </p>
 
       <PostForm spotGroups={groupSpotsByRegion()} />
