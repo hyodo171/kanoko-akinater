@@ -69,7 +69,11 @@ export default function RankingCard({
               {spot.area}・{spot.genreLabel}・費用 {getBudgetLabel(spot.budget)}
             </p>
           </div>
-          <span className="text-sm font-bold text-emerald-700">{result.matchPercent}%</span>
+          {/* 一致度: 選んだ回答と観光地の特徴がどれだけ合うか（順位とは別の目安） */}
+          <span className="text-center text-sm font-bold text-emerald-700">
+            <span className="block text-[10px] font-normal text-slate-500">一致度</span>
+            {result.matchPercent}%
+          </span>
         </div>
 
         <p className="mt-2 text-sm leading-6 text-slate-600">{spot.summary}</p>

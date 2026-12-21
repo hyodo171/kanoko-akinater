@@ -6,6 +6,7 @@
 //  3. 最後の自由入力から、ハッシュタグを取り出す（ルール）。みんなの投稿の本文からも探す
 //  4. 1〜3 と、季節（今の月）・行ったことある場所の除外をまとめて、ルールで順位を計算する
 //  5. AI に上位の候補を並べ替えてもらう（AI の役割②）
+//  6. ハッシュタグで見つかった観光地が提案に入っていなければ、入れる
 //
 // このファイルはデータベースを直接読まない。投稿や「行ったことある」の一覧は、呼び出す側（ページ）が渡す。
 //  AI が使えなかったときは、ルールの結果をそのまま使う。
@@ -14,6 +15,7 @@
 import { extractWeightsByAI } from "./ai/extractWeights";
 import { recommendSpotsByAI } from "./ai/recommendSpots";
 import { extractHashtags, findPostPlaceMatches, summarizeHashtags } from "./hashtags";
+import { includeHashtagSpots } from "./hashtagPriority";
 import type { HashtagSummary, PlacePostForSearch, PostPlaceMatch } from "./hashtags";
 import type { AnsweredQuestion } from "./questions";
 import { addWeights, calcAnswerPreferences, joinUserTexts, recommendByRule } from "./recommend";
@@ -103,10 +105,13 @@ export async function runDiagnosis(
   // 5. AI に上位の候補を並べ替えてもらう
   const aiResults = await recommendSpotsByAI(history, detailText, preferences, ruleResults, RESULT_COUNT, options.month);
 
+  // 6. ハッシュタグで見つかった観光地が入っていなければ、入れる（AI が選ばなかったときも）
   if (aiResults !== null) {
-    return { results: aiResults, isAIRecommendation: true, ...common };
+    const results = includeHashtagSpots(aiResults, ruleResults, hashtags);
+    return { results, isAIRecommendation: true, ...common };
   }
 
-  // AI が使えなかったときは、ルールの上位をそのまま使う
-  return { results: ruleResults.slice(0, RESULT_COUNT), isAIRecommendation: false, ...common };
+  // AI が使えなかったときは、ルールの上位を使う
+  const results = includeHashtagSpots(ruleResults.slice(0, RESULT_COUNT), ruleResults, hashtags);
+  return { results, isAIRecommendation: false, ...common };
 }

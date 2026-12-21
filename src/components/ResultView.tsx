@@ -74,6 +74,17 @@ function describeHashtagSummary(summary: HashtagSummary): string {
   return `${shownNames} で見つかりました`;
 }
 
+// 一致度（%）の高い順に並んでいるかどうか
+// AI が並べ替えたときや、ハッシュタグの観光地を入れたときは、% の順と順位がずれることがある
+function isSortedByMatchPercent(results: DiagnosisResult["results"]): boolean {
+  for (let index = 1; index < results.length; index++) {
+    if (results[index].matchPercent > results[index - 1].matchPercent) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export default function ResultView({ diagnosis, visitedSpotIds, spotPosts, savedInfo }: Props) {
   // 一覧で選ばれている観光地の id（何も選んでいなければ null）
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -276,6 +287,13 @@ export default function ResultView({ diagnosis, visitedSpotIds, spotPosts, saved
           </div>
 
           <ol className="grid gap-3">
+            {/* 順位と % の順がずれているときは、なぜずれるのかを書いておく */}
+            {!isSortedByMatchPercent(results) && (
+              <li className="rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600">
+                「一致度」は、選んだ回答と観光地の特徴がどれだけ合うかの目安です。
+                順位は、文章に書いた細かい希望やハッシュタグも考えて決めているので、一致度の順と違うことがあります。
+              </li>
+            )}
             {/* role="status" は「変わったら読み上げてほしいお知らせ」という意味 */}
             {stampMessage !== "" && (
               <li role="status" className="rounded-xl bg-violet-50 p-3 text-sm font-bold text-violet-800">

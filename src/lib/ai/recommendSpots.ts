@@ -6,6 +6,7 @@
 // =============================================
 
 import { z } from "zod";
+import { findBestHashtagSpots } from "@/lib/hashtagPriority";
 import type { AnsweredQuestion } from "@/lib/questions";
 import type { Preferences, RankedSpot } from "@/lib/recommend";
 import { askAI, describeBudget, describeHistory, describeSpots, describeWeights } from "./common";
@@ -73,6 +74,16 @@ export async function recommendSpotsByAI(
 ): Promise<RankedSpot[] | null> {
   // ルールの上位を候補にする
   const candidates = ruleResults.slice(0, CANDIDATE_COUNT);
+
+  // ハッシュタグで見つかった観光地は、上位に入っていなくても候補に足す
+  // （足さないと、AI はその観光地を知らないので、選びようがない）
+  for (const hashtagSpot of findBestHashtagSpots(ruleResults, preferences.hashtags)) {
+    const isAlreadyIn = candidates.some((r) => r.spot.id === hashtagSpot.spot.id);
+    if (!isAlreadyIn) {
+      candidates.push(hashtagSpot);
+    }
+  }
+
   const candidateIds = candidates.map((r) => r.spot.id);
 
   // AI に返してほしい答えの形：候補の id を count 個、合う順に並べた配列
