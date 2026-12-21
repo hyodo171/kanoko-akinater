@@ -108,6 +108,17 @@ src/components/      ← 画面の部品。state は親（ページ）が持ち�
 - 大きいモデル（4B〜9B）に替えて質が上がったら、理由の文章を AI に書かせる形に戻すことも考えてよい。
 
 ## ローカル LLM の環境
+### いまの標準：Ollama ＋ qwen3.5:9b（2026年12月に決定）
+- サーバーにするメンバーの PC は RTX 3070（VRAM 8GB）。9B の 4bit（約6GB）が全部 GPU に載る上限。
+- 準備の手順は README.md の「AI の準備」に詳しく書いた（利用者・メンバー向け）。
+- `.env.local`: `LLM_BASE_URL=http://127.0.0.1:11434/v1`・`LLM_MODEL=qwen3.5:9b`（Ollama は名前が `ollama list` と一致しないと 404）・`LLM_REASONING_EFFORT=none`。
+- **思考モードの止め方**: Ollama の OpenAI 互換の入り口（/v1）は `--reasoning off` が使えないので、`localLlm.ts` が
+  `LLM_REASONING_EFFORT` を書いたときだけ `reasoning_effort` を送る。Ollama 0.40.22 で、`reasoning_effort: "none"` と
+  `response_format: json_schema` を一緒に送ってもエラーにならないことを gemma3:4b で確認した（qwen3.5:9b ではまだ試していない）。
+  考える過程だけが返ってきたときは、エラーの文に「LLM_REASONING_EFFORT=none を書いて」と出るようにした。
+- Ollama 側は `OLLAMA_CONTEXT_LENGTH=8192`（短いとプロンプトの後ろが黙って切り捨てられる）・`OLLAMA_KEEP_ALIVE=30m` を設定する。
+- 思考モードがどうしても止まらないときは、llama-server（下）に戻せばプログラムを直さずに動く。
+
 ### 大学のノート PC（参考：ここで動作を確認した）
 - Core i5-1335U、メモリ16GB、Intel Iris Xe（内蔵 GPU）
 - llama.cpp b12669 の Vulkan 版。CPU 版より文章の読み込みが約3.6倍速かった（pp 約492 t/s、tg 約24 t/s）。
@@ -159,7 +170,7 @@ src/components/      ← 画面の部品。state は親（ページ）が持ち�
 - 開発中（npm run dev）にテーブルを足しても、`getDatabase` がテーブルの作りの変化に気づいて用意し直すので、再起動はいらない。
 
 ## まだやっていないこと・検討中のこと
-- README.md がまだ create-next-app の最初のまま。起動手順・Node の版・AI の準備・SESSION_SECRET の作り方を書く予定。
+- qwen3.5:9b を Ollama で動かして、思考モードが止まるか・提案の質と速さを、メンバーの PC で確かめる。
 - 誰でも登録できるので、荒らし対策（ログインや新規登録の回数制限、管理者による投稿の削除）は未実装。
 - 季節の加点（`SEASON_BONUS` = 2）の調整。回答が少ないと、12月は温泉ばかりが上位になることがあった。
 - `BUDGET_PENALTY` の調整。「なるべくお金をかけずに」を選んでも、費用¥¥¥の八景島が3位に入ったことがある。
