@@ -47,7 +47,7 @@ function redirectTo(request: NextRequest, pathWithQuery: string): NextResponse {
 // ログインしていなくても開けるページ
 const PUBLIC_PATHS = ["/", "/login", "/signup"];
 
-// ログインしている人には必要ないページ（開いたらトップへ移す）
+// ログインしている人には必要ないページ（開いたらホームへ移す）
 const GUEST_ONLY_PATHS = ["/login", "/signup"];
 
 export async function proxy(request: NextRequest) {
@@ -56,7 +56,7 @@ export async function proxy(request: NextRequest) {
   const userId = await readSessionToken(token);
   const isLoggedIn = userId !== null;
 
-  // ログインしている人が、ログインページや新規登録ページを開いたとき → トップへ
+  // ログインしている人が、ログインページや新規登録ページを開いたとき → ホームへ
   if (isLoggedIn && GUEST_ONLY_PATHS.includes(path)) {
     return redirectTo(request, "/");
   }

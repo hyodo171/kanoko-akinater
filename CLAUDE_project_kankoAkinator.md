@@ -47,6 +47,9 @@ src/lib/             ← データを読み込んで計算するプログラム
   diagnose.ts          結果ページの全体の流れ（runDiagnosis）
   historySchema.ts     回答の記録を検査する zod の検査表
   resultUrl.ts         回答を URL に入れる / URL から取り出して検査する
+  hashtags.ts          （メンバー作）最後の自由入力の「#単語」を取り出し、観光地の文から探す。見つかると HASHTAG_BONUS（3）を加点
+  diagnosisRecord.ts   診断の結果 ⇔ 履歴に保存する形（観光地は id だけ）の変換
+  answerLines.ts       保存した回答を「質問文 → 選んだ選択肢」の文に戻す
   ai/common.ts         askAI（AI に質問する共通の入り口）と、AI に渡す説明文を作る関数
   ai/providers/localLlm.ts   OpenAI 互換の API に fetch で送る（llama-server・Groq・Ollama などに使える）
   ai/providers/gemini.ts     Gemini（3つのモデルを順に試し、前回答えたモデルを覚えておく）
@@ -54,7 +57,7 @@ src/lib/             ← データを読み込んで計算するプログラム
   ai/extractWeights.ts       AI の役割③：文章から好みの重みを読み取る
   ai/recommendSpots.ts       AI の役割②：候補を合う順に並べ替える
   db/database.ts       SQLite（Node 24 の node:sqlite）を開き、テーブルを作る。データは data/app.db（Git に入れない）
-  db/users.ts・visits.ts・posts.ts   各テーブルの読み書き（SQL は必ず「?」のプレースホルダーで書く）
+  db/users.ts・visits.ts・posts.ts・diagnoses.ts   各テーブルの読み書き（SQL は必ず「?」のプレースホルダーで書く）
   auth/password.ts     パスワードを scrypt でハッシュにする・照らし合わせる
   auth/jwt.ts          JWT（jose・HS256・7日）を作る・確かめる。proxy.ts からも使う
   auth/session.ts      JWT を httpOnly の cookie に入れる・消す
@@ -63,10 +66,15 @@ src/lib/             ← データを読み込んで計算するプログラム
 src/proxy.ts         ← ページを開く前に cookie の JWT を確かめ、未ログインなら /login?next=... へ移す（DB は読まない）
 src/app/diagnosis/actions.ts ← "use server" の Server Function。次の質問の id を返す（ログイン必須）
 src/app/login・signup/        ← ログイン・新規登録（誰でも登録できる）。ログアウトは login/actions.ts
-src/app/result/actions.ts     ← 「行ったことある」の印を付ける・外す
+src/app/page.tsx              ← ホーム。ログイン中はメニュー（診断・提案の履歴・みんなの投稿・投稿する）と最近の提案3件
+src/app/result/               ← 診断して履歴に保存し、/history/番号 へ移動する。actions.ts は「行ったことある」の印
+src/app/history/              ← 提案の履歴の一覧・1件の表示（[id]、自分の履歴だけ）・削除
 src/app/posts/                ← みんなの投稿（?tag= でタグ検索）・投稿（posts/new）・削除（自分の投稿だけ）
 src/app/uploads/[fileName]/route.ts ← 投稿の画像をログインした人だけに配る
 src/components/      ← 画面の部品。state は親（ページ）が持ち、部品は props で受け取って表示するだけ
+  Character.tsx        （メンバー作）キャラクターの立ち絵。画像は src/assets/character.png
+  HashtagMatchList.tsx （メンバー作）観光地で見つかったハッシュタグと、その文
+  HistoryCard.tsx      提案の履歴1件のカード（一覧とホームで使う）
 ```
 
 ## 質問の流れと点数の計算
@@ -130,6 +138,9 @@ src/components/      ← 画面の部品。state は親（ページ）が持ち�
   `NextResponse.redirect(new URL(..., request.nextUrl))` だと localhost に飛ばされ、`Location` に相対パスだけを入れると Next.js 16 の proxy は 500（Invalid URL）になった。
 - 画像付きの投稿のため、`next.config.ts` の `serverActions.bodySizeLimit` を 6MB にしている（画像は5MBまで）。
 - `@types/node` は、node:sqlite の型が必要なので 24 系にしている。
+- 提案の履歴は `diagnoses` テーブル。回答と結果は JSON の文字にして保存し、観光地は id だけ持つ（見るときに spots.json から引き直す）。
+  結果ページで保存したら `/history/番号` へ redirect するので、再読み込みしても AI は動かず、同じ結果が重ねて保存されない。
+- メンバーのブランチ `feature/chara-tag`（キャラ表示・ハッシュタグ検索）は、ログイン版にマージして統合した。
 
 ## まだやっていないこと・検討中のこと
 - README.md がまだ create-next-app の最初のまま。起動手順・Node の版・AI の準備・SESSION_SECRET の作り方を書く予定。

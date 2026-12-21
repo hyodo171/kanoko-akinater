@@ -129,7 +129,7 @@ export default function QuestionStep({
       <div className="mt-8 flex gap-3">
         {isFirstQuestion && (
           <Link href="/" className={secondaryButton}>
-            トップへ
+            ホームへ
           </Link>
         )}
         {!isFirstQuestion && (

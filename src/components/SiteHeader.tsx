@@ -23,8 +23,14 @@ export default async function SiteHeader() {
         {/* ログインしているときのメニュー */}
         {user !== null && (
           <nav className="flex flex-wrap items-center gap-1 text-sm">
+            <Link href="/" className={menuLink}>
+              ホーム
+            </Link>
             <Link href="/diagnosis" className={menuLink}>
               診断する
+            </Link>
+            <Link href="/history" className={menuLink}>
+              提案の履歴
             </Link>
             <Link href="/posts" className={menuLink}>
               みんなの投稿

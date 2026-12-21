@@ -67,6 +67,20 @@ const CREATE_TABLES_SQL = `
 
   -- タグで探すのを速くするための索引
   CREATE INDEX IF NOT EXISTS post_tags_by_tag ON post_tags (tag);
+
+  -- 提案の履歴（診断の結果を、あとから見直せるように保存する）
+  -- 回答と結果は、形が複雑なので JSON という文字の形にして1つの列に入れる
+  CREATE TABLE IF NOT EXISTS diagnoses (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    answers_json TEXT NOT NULL,                        -- 質問への回答（AnsweredQuestion の配列）
+    detail_text  TEXT NOT NULL,                        -- 最後の自由入力（ハッシュタグも含む）
+    result_json  TEXT NOT NULL,                        -- 診断の結果（観光地の id・マッチ度・理由など）
+    created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  -- 「ある人の履歴を新しい順に」を速くするための索引
+  CREATE INDEX IF NOT EXISTS diagnoses_by_user ON diagnoses (user_id, id);
 `;
 
 // データベースのファイルを開いて、テーブルを用意する

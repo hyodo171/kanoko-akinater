@@ -2,17 +2,23 @@
 // 結果ページ（URL: /result?history=...&detail=...）
 //
 // このファイルには "use client" がないので、サーバーで動く。
-// URL から回答を読み取り、AI とルールでおすすめを決めてから画面を作る。
+// URL から回答を読み取り、AI とルールでおすすめを決める。
 // AI の返事を待っている間は、同じフォルダの loading.tsx が表示される。
+//
+// 決まった結果は「提案の履歴」に保存して、履歴のページ（/history/番号）へ移動する。
+// 移動しておくと、ページを再読み込みしても AI がもう一度動かず、同じ結果が何度も保存されることもない。
 // =============================================
 
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { primaryButton } from "@/components/buttonStyles";
 import PageContainer from "@/components/PageContainer";
 import ResultView from "@/components/ResultView";
 import { requireUser } from "@/lib/auth/currentUser";
+import { saveDiagnosis } from "@/lib/db/diagnoses";
 import { getVisitedSpotIds } from "@/lib/db/visits";
 import { runDiagnosis } from "@/lib/diagnose";
+import { toStoredResult } from "@/lib/diagnosisRecord";
 import { parseDetail, parseHistory } from "@/lib/resultUrl";
 
 export default async function ResultPage(props: PageProps<"/result">) {
@@ -41,6 +47,21 @@ export default async function ResultPage(props: PageProps<"/result">) {
   // AI とルールで診断する（AI の返事を待つので await）
   const diagnosis = await runDiagnosis(history, detailText);
 
+  // 提案の履歴に保存する
+  let savedId: number | null = null;
+  try {
+    savedId = saveDiagnosis(user.id, history, detailText, toStoredResult(diagnosis));
+  } catch (error) {
+    // 保存できなくても、結果はそのまま見せる（下へ進む）
+    console.error(error);
+  }
+
+  // 保存できたら、履歴のページへ移動する（redirect は try の外で使う）
+  if (savedId !== null) {
+    redirect(`/history/${savedId}`);
+  }
+
+  // 保存できなかったときは、ここで結果を表示する
   // その人が「行ったことある」にした観光地（結果のカードに印を付けるため）
   const visitedSpotIds = getVisitedSpotIds(user.id);
 

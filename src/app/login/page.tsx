@@ -11,7 +11,7 @@ import { toSafeRedirectPath } from "@/lib/auth/redirectPath";
 
 export default async function LoginPage(props: PageProps<"/login">) {
   const searchParams = await props.searchParams;
-  // ログインしたあとに戻るページ（なければトップ）
+  // ログインしたあとに戻るページ（なければホーム）
   const nextPath = toSafeRedirectPath(searchParams.next);
 
   // すでにログインしていれば、ここにいる必要はない

@@ -1,21 +1,76 @@
 // =============================================
-// トップページ（URL: /）
-// ログインしていなくても見られる。ログインしているかどうかで、出すボタンを変える。
+// ホーム（URL: /）
+//
+// ログインしているとき: メニュー（診断・提案の履歴・みんなの投稿・投稿する）と、最近の提案を出す。
+// ログインしていないとき: アプリの説明と、ログイン・新規登録のボタンを出す。
+// ログインしたあとはここに戻ってくるので、どの機能へもすぐ移動できる。
 // =============================================
 
 import Link from "next/link";
 import Character from "@/components/Character";
 import { primaryButton, secondaryButton } from "@/components/buttonStyles";
+import HistoryCard from "@/components/HistoryCard";
 import { getCurrentUser } from "@/lib/auth/currentUser";
+import { countDiagnoses, listDiagnoses } from "@/lib/db/diagnoses";
 
-// export default で公開した関数が、このURLのページとして表示される。
-// この関数は「JSX（HTMLのような書き方）を返す関数」＝ React のコンポーネント。
+// ホームに出す「最近の提案」の数
+const RECENT_COUNT = 3;
+
+// メニューのボタン1つ分
+type MenuItem = {
+  href: string;
+  title: string;
+  description: string;
+  isMain: boolean; // 一番目立たせるボタンか
+};
+
+const menuItems: MenuItem[] = [
+  {
+    href: "/diagnosis",
+    title: "旅行先を診断する",
+    description: "質問に答えると、AI があなたに合う神奈川の観光地を地図で提案します。",
+    isMain: true,
+  },
+  {
+    href: "/history",
+    title: "提案の履歴",
+    description: "これまでに提案された旅行先を、もう一度見られます。",
+    isMain: false,
+  },
+  {
+    href: "/posts",
+    title: "みんなの投稿",
+    description: "ほかの人の口コミや、おすすめの場所をタグで探せます。",
+    isMain: false,
+  },
+  {
+    href: "/posts/new",
+    title: "旅行先を投稿する",
+    description: "行ってよかった場所や、アプリにない場所を紹介できます。",
+    isMain: false,
+  },
+];
+
+// メニューのボタンの見た目（一番目立たせるものは緑）
+function menuClass(isMain: boolean): string {
+  if (isMain) {
+    return "block rounded-2xl bg-emerald-700 p-5 text-white shadow-sm hover:bg-emerald-800";
+  }
+  return "block rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-sm hover:border-emerald-600";
+}
+
+function menuDescriptionClass(isMain: boolean): string {
+  if (isMain) {
+    return "mt-1 text-sm leading-6 text-emerald-50";
+  }
+  return "mt-1 text-sm leading-6 text-slate-600";
+}
+
 // ログインしているかを調べるのを待つので、async を付けている。
-export default async function TopPage() {
+export default async function HomePage() {
   const user = await getCurrentUser();
 
   return (
-    // <main> は、ページの主要な内容を表すタグ
     // relative は「中の absolute の要素は、この main を基準に位置を決める」という指定
     // overflow-hidden は、はみ出した部分を見えなくする指定
     // flex-1 は、ヘッダーの下の残りの高さいっぱいに広げる指定
@@ -26,32 +81,39 @@ export default async function TopPage() {
 
         <h1 className="text-4xl font-bold text-slate-900">観光地アキネイター</h1>
 
-        <p className="mt-4 leading-7 text-slate-600">
-          質問に答えていくと、AI があなたにぴったりの神奈川県の観光地を地図で提案します。
-        </p>
-
-        {/* ログインしているとき：診断と投稿へのボタン */}
+        {/* ---------- ログインしているとき：メニューと最近の提案 ---------- */}
         {user !== null && (
-          <div className="mt-8 flex flex-wrap gap-3">
-            {/* Link は、ページ全体を読み込み直さずに移動できる <a> タグ */}
-            <Link href="/diagnosis" className={primaryButton}>
-              診断を始める
-            </Link>
-            <Link href="/posts" className={secondaryButton}>
-              みんなの投稿を見る
-            </Link>
-          </div>
+          <>
+            <p className="mt-4 leading-7 text-slate-600">{user.username} さん、今日はどうしますか？</p>
+
+            {/* sm（画面の幅が640px以上）では2列に並べる */}
+            <nav aria-label="メニュー" className="mt-6 grid gap-3 sm:grid-cols-2">
+              {menuItems.map((item) => (
+                <Link key={item.href} href={item.href} className={menuClass(item.isMain)}>
+                  <span className="text-lg font-bold">{item.title}</span>
+                  <p className={menuDescriptionClass(item.isMain)}>{item.description}</p>
+                </Link>
+              ))}
+            </nav>
+
+            <RecentDiagnoses userId={user.id} />
+          </>
         )}
 
-        {/* ログインしていないとき：ログインと新規登録へのボタン */}
+        {/* ---------- ログインしていないとき：説明とログインのボタン ---------- */}
         {user === null && (
           <>
-            <p className="mt-6 text-sm text-slate-600">診断や投稿をするには、ログインが必要です。</p>
+            <p className="mt-4 leading-7 text-slate-600">
+              質問に答えていくと、AI があなたにぴったりの神奈川県の観光地を地図で提案します。
+              提案の履歴を見返したり、みんなの旅行先の投稿を見たりもできます。
+            </p>
+            <p className="mt-6 text-sm text-slate-600">使うには、ログインが必要です。</p>
             <div className="mt-4 flex flex-wrap gap-3">
-              <Link href="/login?next=/diagnosis" className={primaryButton}>
-                ログインして始める
+              {/* Link は、ページ全体を読み込み直さずに移動できる <a> タグ */}
+              <Link href="/login" className={primaryButton}>
+                ログイン
               </Link>
-              <Link href="/signup?next=/diagnosis" className={secondaryButton}>
+              <Link href="/signup" className={secondaryButton}>
                 新規登録
               </Link>
             </div>
@@ -70,5 +132,39 @@ export default async function TopPage() {
       */}
       <Character className="mt-8 block h-64 w-auto lg:absolute lg:bottom-0 lg:left-0 lg:mt-0 lg:h-auto lg:w-[24vw]" />
     </main>
+  );
+}
+
+// 最近の提案（新しい順に RECENT_COUNT 件）。1件もなければ、診断をすすめる文を出す。
+function RecentDiagnoses({ userId }: { userId: number }) {
+  const recent = listDiagnoses(userId, RECENT_COUNT);
+  const totalCount = countDiagnoses(userId);
+
+  return (
+    <section className="mt-8">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-lg font-bold text-slate-900">最近の提案</h2>
+        {totalCount > RECENT_COUNT && (
+          <Link href="/history" className="text-sm font-bold text-emerald-700 underline">
+            すべて見る（{totalCount}件）
+          </Link>
+        )}
+      </div>
+
+      {recent.length === 0 && (
+        <p className="mt-3 rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">
+          まだ提案はありません。「旅行先を診断する」から始めてみましょう。
+        </p>
+      )}
+
+      {/* bg-slate-50 の上に白いカードを並べる */}
+      {recent.length > 0 && (
+        <div className="mt-3 grid gap-3 rounded-2xl bg-slate-50 p-3">
+          {recent.map((saved) => (
+            <HistoryCard key={saved.id} saved={saved} showDelete={false} />
+          ))}
+        </div>
+      )}
+    </section>
   );
 }

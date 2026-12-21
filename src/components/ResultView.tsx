@@ -24,9 +24,17 @@ const SpotMap = dynamic(() => import("./SpotMap"), {
   loading: () => <p className="p-6 text-slate-500">地図を読み込み中…</p>,
 });
 
+// 提案の履歴から開いたときに、上に出す情報
+export type SavedInfo = {
+  savedAtLabel: string; // 提案した日時（例: "2026/12/21 14:30"）
+  answerLines: { question: string; answer: string; note: string }[]; // そのときの回答
+  detailText: string; // そのときの最後の自由入力
+};
+
 type Props = {
   diagnosis: DiagnosisResult; // 診断結果
   visitedSpotIds: string[]; // 「行ったことある」にしている観光地の id（ページを開いた時点のもの）
+  savedInfo?: SavedInfo; // 履歴から開いたときだけ渡す（? は「渡さなくてもよい」という意味）
 };
 
 // 文章から読み取った重みを「海 +2」のような文字の配列にする（0 は省く）
@@ -62,7 +70,7 @@ function describeHashtagSummary(summary: HashtagSummary): string {
   return `${shownNames} で見つかりました`;
 }
 
-export default function ResultView({ diagnosis, visitedSpotIds }: Props) {
+export default function ResultView({ diagnosis, visitedSpotIds, savedInfo }: Props) {
   // 一覧で選ばれている観光地の id（何も選んでいなければ null）
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -108,6 +116,38 @@ export default function ResultView({ diagnosis, visitedSpotIds }: Props) {
   return (
     <main className="flex-1 bg-slate-100 px-4 py-10 sm:px-6">
       <div className="mx-auto max-w-6xl">
+        {/* 履歴から開いたとき：いつの提案か と、そのときの回答 */}
+        {savedInfo !== undefined && (
+          <div className="mb-4 rounded-2xl bg-white px-6 py-4 text-sm text-slate-600 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p>
+                <span className="font-bold text-slate-900">{savedInfo.savedAtLabel}</span> の提案
+              </p>
+              <Link href="/history" className="font-bold text-emerald-700 underline">
+                提案の履歴へ戻る
+              </Link>
+            </div>
+
+            {/* <details> は、クリックすると中身が開く部品。最初は閉じている */}
+            <details className="mt-2">
+              <summary className="cursor-pointer text-slate-700">このときの回答を見る</summary>
+              <ul className="mt-2 space-y-1">
+                {savedInfo.answerLines.map((line) => (
+                  <li key={line.question}>
+                    {line.question} → <span className="font-bold text-slate-800">{line.answer}</span>
+                    {line.note !== "" && <span className="text-slate-500">（補足: {line.note}）</span>}
+                  </li>
+                ))}
+                {savedInfo.detailText !== "" && (
+                  <li>
+                    最後の自由入力 → <span className="font-bold text-slate-800">{savedInfo.detailText}</span>
+                  </li>
+                )}
+              </ul>
+            </details>
+          </div>
+        )}
+
         {/* 1位の発表 */}
         <section className="rounded-3xl bg-white p-8 shadow-sm">
           <p className="text-sm font-bold tracking-widest text-emerald-700">RESULT</p>
@@ -198,12 +238,15 @@ export default function ResultView({ diagnosis, visitedSpotIds }: Props) {
         </div>
 
         {/* 下のボタン */}
-        <div className="mt-8 flex justify-center gap-3">
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
           <Link href="/diagnosis" className={primaryButton}>
             もう一度診断する
           </Link>
+          <Link href="/history" className={secondaryButton}>
+            提案の履歴
+          </Link>
           <Link href="/" className={secondaryButton}>
-            トップへ
+            ホームへ
           </Link>
         </div>
       </div>
