@@ -7,6 +7,7 @@
 
 import type { RankedSpot } from "@/lib/recommend";
 import { getBudgetLabel } from "@/lib/spots";
+import HashtagMatchList from "./HashtagMatchList";
 
 type Props = {
   result: RankedSpot; // 表示する結果
@@ -64,6 +65,9 @@ export default function RankingCard({ result, rank, isSelected, isVisited, onCli
         {result.reason !== "" && (
           <p className="mt-2 rounded-lg bg-emerald-50 p-2 text-sm leading-6 text-emerald-900">{result.reason}</p>
         )}
+
+        {/* ハッシュタグが見つかったときは、どの文で見つかったかを表示する */}
+        <HashtagMatchList matches={result.hashtagMatches} />
       </button>
 
       <div className="px-4 pb-4">

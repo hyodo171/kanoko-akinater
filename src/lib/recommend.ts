@@ -6,6 +6,8 @@
 //  - AI に「参考の順位」として渡す
 // =============================================
 
+import { findHashtagMatches } from "./hashtags";
+import type { HashtagMatch } from "./hashtags";
 import { findChoice, findQuestion } from "./questions";
 import type { AnsweredQuestion } from "./questions";
 import { spots } from "./spots";
@@ -19,12 +21,14 @@ export type RankedSpot = {
   score: number; // 点数（並び替えに使う）
   matchPercent: number; // マッチ度（0〜100）
   reason: string; // おすすめの理由（好みと観光地の特徴から、プログラムが作る）
+  hashtagMatches: HashtagMatch[]; // この観光地で見つかったハッシュタグ（なければ空の配列）
 };
 
 // 回答から読み取った好み
 export type Preferences = {
   weights: TagWeights; // 特徴ごとの好みの重み
   budget: number | null; // 予算（1〜3）。「特に決めていない」なら null
+  hashtags: string[]; // 最後の自由入力に書かれたハッシュタグ（なければ空の配列）
 };
 
 // 特徴の強さ(0〜3)のちょうど真ん中。
@@ -33,6 +37,10 @@ const TAG_CENTER = 1.5;
 
 // 予算を1段階超えるごとに引く点数
 const BUDGET_PENALTY = 2;
+
+// ハッシュタグが1つ見つかるごとに足す点数。
+// 大きすぎると、予算や他の回答を無視して1位になってしまうので、試しながら調整する。
+const HASHTAG_BONUS = 3;
 
 // ---------- 好みを作る ----------
 
@@ -58,7 +66,8 @@ export function calcAnswerPreferences(history: AnsweredQuestion[]): Preferences 
     }
   }
 
-  return { weights, budget };
+  // ハッシュタグは最後の自由入力にしか書けないので、ここでは空にしておく
+  return { weights, budget, hashtags: [] };
 }
 
 // 2つの重みを、特徴ごとに足し合わせる
@@ -92,7 +101,8 @@ export function joinUserTexts(history: AnsweredQuestion[], detailText: string): 
 // ---------- 点数を計算する ----------
 
 // 観光地1か所の点数を計算する
-function calcSpotScore(spot: Spot, preferences: Preferences): number {
+// hashtagMatchCount: この観光地で見つかったハッシュタグの数
+function calcSpotScore(spot: Spot, preferences: Preferences, hashtagMatchCount: number): number {
   let score = 0;
 
   for (const tag of tagList) {
@@ -107,16 +117,22 @@ function calcSpotScore(spot: Spot, preferences: Preferences): number {
     score -= (spot.budget - preferences.budget) * BUDGET_PENALTY;
   }
 
+  // ハッシュタグが見つかった数だけ加点する
+  score += hashtagMatchCount * HASHTAG_BONUS;
+
   return score;
 }
 
-// 重みから取れる最高点（マッチ度を % にするときに使う）
-function calcMaxScore(weights: TagWeights): number {
+// 好みから取れる最高点（マッチ度を % にするときに使う）
+function calcMaxScore(preferences: Preferences): number {
   let max = 0;
 
   for (const tag of tagList) {
-    max += Math.abs(weights[tag.key] ?? 0) * TAG_CENTER;
+    max += Math.abs(preferences.weights[tag.key] ?? 0) * TAG_CENTER;
   }
+
+  // ハッシュタグが全部見つかったときの加点も、最高点に入れておく
+  max += preferences.hashtags.length * HASHTAG_BONUS;
 
   return max;
 }
@@ -175,15 +191,16 @@ export function buildReason(spot: Spot, preferences: Preferences): string {
 
 // すべての観光地の点数を計算し、点数の高い順に並べて返す
 export function recommendByRule(preferences: Preferences): RankedSpot[] {
-  const maxScore = calcMaxScore(preferences.weights);
+  const maxScore = calcMaxScore(preferences);
   const results: RankedSpot[] = [];
 
   for (const spot of spots) {
-    const score = calcSpotScore(spot, preferences);
+    const hashtagMatches = findHashtagMatches(spot, preferences.hashtags);
+    const score = calcSpotScore(spot, preferences, hashtagMatches.length);
     const matchPercent = toMatchPercent(score, maxScore);
     const reason = buildReason(spot, preferences);
 
-    results.push({ spot, score, matchPercent, reason });
+    results.push({ spot, score, matchPercent, reason, hashtagMatches });
   }
 
   // 点数の高い順に並べ替える

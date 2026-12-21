@@ -3,6 +3,7 @@
 // 状態（state）は持たず、親（診断ページ）から渡された値を表示するだけ。
 // =============================================
 
+import { MAX_HASHTAGS } from "@/lib/hashtags";
 import { MAX_DETAIL_LENGTH } from "@/lib/questions";
 import { primaryButton, secondaryButton } from "./buttonStyles";
 
@@ -25,11 +26,23 @@ export default function DetailStep({ detailText, onChange, onBack, onSubmit }: P
         「海鮮」「世界遺産」「温泉」などのキーワードが診断に反映されます（任意）。
       </p>
 
+      {/* ハッシュタグ検索の使い方 */}
+      <div className="mt-4 rounded-xl bg-sky-50 p-4 text-sm leading-6 text-sky-900">
+        <p className="font-bold">ハッシュタグ検索が使えます</p>
+        <p className="mt-1">
+          単語の前に「#」を付けると（例：<span className="font-bold">#アジサイ #大仏</span>
+          ）、観光地の説明や豆知識からその単語を探して、見つかった場所を優先します。
+        </p>
+        <p className="mt-1 text-sky-800">
+          ・単語と単語の間は空白で区切ってください　・全角の「＃」でも使えます　・{MAX_HASHTAGS}個まで
+        </p>
+      </div>
+
       <textarea
         id="detail-text"
         value={detailText}
         onChange={(event) => onChange(event.target.value)}
-        placeholder="例：歴史的な町並みを、あまり歩かずに楽しみたい"
+        placeholder="例：歴史的な町並みを、あまり歩かずに楽しみたい #アジサイ"
         rows={5}
         maxLength={MAX_DETAIL_LENGTH}
         className="mt-4 w-full resize-y rounded-xl border border-slate-300 p-4 text-slate-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"

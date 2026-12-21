@@ -127,7 +127,7 @@ export default function DiagnosisPage() {
   const currentQuestion = findQuestion(currentQuestionId) ?? firstQuestion;
 
   return (
-    <PageContainer>
+    <PageContainer wide>
       <QuestionStep
         question={currentQuestion}
         questionNumber={history.length + 1}

@@ -10,10 +10,12 @@ import Link from "next/link";
 import { useState } from "react";
 import { setVisited } from "@/app/result/actions";
 import type { DiagnosisResult } from "@/lib/diagnose";
+import type { HashtagSummary } from "@/lib/hashtags";
 import { getBudgetLabel } from "@/lib/spots";
 import { tagList } from "@/lib/tags";
 import type { TagWeights } from "@/lib/tags";
 import { primaryButton, secondaryButton } from "./buttonStyles";
+import HashtagMatchList from "./HashtagMatchList";
 import RankingCard from "./RankingCard";
 
 // 地図はブラウザの中でしか動かないので、サーバーでは作らない（ssr: false）
@@ -40,6 +42,24 @@ function describeTextWeights(weights: TagWeights): string[] {
     }
   }
   return labels;
+}
+
+// ハッシュタグ検索の結果を、1行の文にする
+// 例: 「長谷寺、明月院、鎌倉大仏（高徳院） など 5か所で見つかりました」
+// 見つからなかったときは「当てはまる観光地は見つかりませんでした」
+const MAX_SHOWN_NAMES = 3; // 名前を挙げる観光地の最大の数
+
+function describeHashtagSummary(summary: HashtagSummary): string {
+  const count = summary.spotNames.length;
+  if (count === 0) {
+    return "当てはまる観光地は見つかりませんでした";
+  }
+
+  const shownNames = summary.spotNames.slice(0, MAX_SHOWN_NAMES).join("、");
+  if (count > MAX_SHOWN_NAMES) {
+    return `${shownNames} など ${count}か所で見つかりました`;
+  }
+  return `${shownNames} で見つかりました`;
 }
 
 export default function ResultView({ diagnosis, visitedSpotIds }: Props) {
@@ -104,6 +124,9 @@ export default function ResultView({ diagnosis, visitedSpotIds }: Props) {
             <p className="mt-4 rounded-2xl bg-emerald-50 p-4 leading-7 text-emerald-900">{best.reason}</p>
           )}
 
+          {/* 1位で見つかったハッシュタグ */}
+          <HashtagMatchList matches={best.hashtagMatches} />
+
           {/* 説明文と豆知識 */}
           <p className="mt-4 leading-7 text-slate-600">{bestSpot.description}</p>
           <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-600">
@@ -129,6 +152,20 @@ export default function ResultView({ diagnosis, visitedSpotIds }: Props) {
             <div className="mt-4 rounded-2xl bg-amber-50 p-4">
               <p className="text-sm font-bold text-amber-800">AI が文章から読み取ったあなたの好み</p>
               <p className="mt-2 text-sm text-amber-900">{textWeightLabels.join("　")}</p>
+            </div>
+          )}
+
+          {/* ハッシュタグ検索の結果（ハッシュタグが書かれていたときだけ） */}
+          {diagnosis.hashtagSummaries.length > 0 && (
+            <div className="mt-4 rounded-2xl bg-sky-50 p-4">
+              <p className="text-sm font-bold text-sky-800">ハッシュタグ検索の結果</p>
+              <ul className="mt-2 space-y-1 text-sm text-sky-900">
+                {diagnosis.hashtagSummaries.map((summary) => (
+                  <li key={summary.hashtag}>
+                    <span className="font-bold">#{summary.hashtag}</span>　{describeHashtagSummary(summary)}
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
         </section>
