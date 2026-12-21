@@ -56,6 +56,18 @@ export function getSeasonInfo(spotId: string, month: number | null): SeasonInfo 
   return info;
 }
 
+// 観光地の見ごろを、月に関係なくすべて返す（休みの時期は入れない）
+// ハッシュタグ検索で「#紅葉」→ 長谷寺 のように、見ごろの言葉からも探せるようにするために使う
+export function getSeasonHighlights(spotId: string): { label: string; months: number[] }[] {
+  const highlights: { label: string; months: number[] }[] = [];
+  for (const entry of seasons[spotId] ?? []) {
+    if (entry.closed !== true) {
+      highlights.push({ label: entry.label, months: entry.months });
+    }
+  }
+  return highlights;
+}
+
 // 季節による点数（見ごろなら加点、休みなら減点）
 export function calcSeasonScore(info: SeasonInfo): number {
   let score = 0;

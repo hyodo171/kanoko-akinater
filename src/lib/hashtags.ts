@@ -8,6 +8,7 @@
 // AI は使わず、文字が含まれているかどうかだけで決めるので、いつも同じ結果になる。
 // =============================================
 
+import { getSeasonHighlights } from "./seasons";
 import type { Spot } from "./spots";
 
 // 1回の診断で使うハッシュタグの最大の数（書きすぎても、ここまでしか使わない）
@@ -128,7 +129,7 @@ function findInPosts(postTexts: string[], hashtag: string): string | null {
 
 // ハッシュタグ1つを、観光地1か所の中から探す。
 // 見つかったら「どの文で見つかったか」を返し、見つからなければ null を返す。
-// 利用者に見せる文として一番わかりやすいものから順に探す（豆知識 → 紹介文 → 名前 → 説明文）。
+// 利用者に見せる文として一番わかりやすいものから順に探す（豆知識 → 紹介文 → 名前 → 説明文 → 季節の見ごろ）。
 function findInSpot(spot: Spot, hashtag: string): string | null {
   for (const fact of spot.facts) {
     if (containsWord(fact, hashtag)) {
@@ -149,6 +150,13 @@ function findInSpot(spot: Spot, hashtag: string): string | null {
   for (const sentence of sentences) {
     if (containsWord(sentence, hashtag)) {
       return `${sentence}。`;
+    }
+  }
+
+  // 季節の見ごろ（seasons.json）からも探す（例: 「#紅葉」→ 長谷寺の「紅葉（11・12月）」）
+  for (const highlight of getSeasonHighlights(spot.id)) {
+    if (containsWord(highlight.label, hashtag)) {
+      return `季節の見ごろ: ${highlight.label}（${highlight.months.join("・")}月）`;
     }
   }
 

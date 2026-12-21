@@ -15,7 +15,7 @@ import { useState, useTransition } from "react";
 import type { FormEvent } from "react";
 import { submitPost } from "@/app/posts/actions";
 import type { SpotChoice } from "@/lib/placeMatch";
-import { MAX_IMAGE_MEGABYTES, MAX_POST_BODY_LENGTH } from "@/lib/postLimits";
+import { MAX_IMAGE_BYTES, MAX_IMAGE_MEGABYTES, MAX_POST_BODY_LENGTH } from "@/lib/postLimits";
 import { tagList } from "@/lib/tags";
 import { primaryButton } from "./buttonStyles";
 import { errorMessage, fieldLabel, textInput } from "./formStyles";
@@ -38,10 +38,25 @@ export default function PostForm({ spots }: Props) {
     // フォームに入っている値を、まとめて FormData にする（画像のファイルも入る）
     const formData = new FormData(event.currentTarget);
 
+    // 画像が大きすぎないかを、送る前にブラウザで確かめる。
+    // 大きすぎるデータは、サーバーの入口（Next.js）で受け取りを断られてしまい、
+    // サーバーの「5MBまで」というチェックまで届かずに、ページがエラーになってしまうため。
+    const image = formData.get("image");
+    if (image instanceof File && image.size > MAX_IMAGE_BYTES) {
+      setError(`画像は${MAX_IMAGE_MEGABYTES}MBまでにしてください。`);
+      return;
+    }
+
     startTransition(async () => {
-      // 成功したときは、サーバー側でページが移動する（ここには戻ってこない）
-      const result = await submitPost(formData);
-      setError(result.error);
+      try {
+        // 成功したときは、サーバー側でページが移動する（ここには戻ってこない）
+        const result = await submitPost(formData);
+        setError(result.error);
+      } catch (submitError) {
+        // 通信が切れた・サーバーが止まっている など。ページを壊さずに、エラーの文を出す
+        console.error(submitError);
+        setError("送れませんでした。通信の状態を確かめて、もう一度試してください。");
+      }
     });
   }
 
