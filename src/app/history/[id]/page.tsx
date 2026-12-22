@@ -12,6 +12,7 @@ import { findDiagnosis } from "@/lib/db/diagnoses";
 import { buildSpotPostPreviews } from "@/lib/db/spotPostPreviews";
 import { getVisitedSpotIds } from "@/lib/db/visits";
 import { fromStoredResult } from "@/lib/diagnosisRecord";
+import { createResultUrl } from "@/lib/resultUrl";
 
 export default async function HistoryDetailPage(props: PageProps<"/history/[id]">) {
   const user = await requireUser();
@@ -39,6 +40,7 @@ export default async function HistoryDetailPage(props: PageProps<"/history/[id]"
       diagnosis={diagnosis}
       visitedSpotIds={getVisitedSpotIds(user.id)}
       spotPosts={buildSpotPostPreviews(diagnosis.results.map((result) => result.spot.id))}
+      retryUrl={createResultUrl(saved.answers, saved.detailText, true)}
       savedInfo={{
         savedAtLabel: formatJapanTime(saved.createdAt),
         answerLines: toAnswerLines(saved.answers),

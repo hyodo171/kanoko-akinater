@@ -18,6 +18,7 @@ import { primaryButton, secondaryButton } from "./buttonStyles";
 import type { SpotPostPreview } from "@/lib/spotPostPreview";
 import HashtagMatchList from "./HashtagMatchList";
 import RankingCard from "./RankingCard";
+import RetryPanel from "./RetryPanel";
 import SeasonBadges from "./SeasonBadges";
 import SpotPostList from "./SpotPostList";
 
@@ -38,6 +39,7 @@ type Props = {
   diagnosis: DiagnosisResult; // 診断結果
   visitedSpotIds: string[]; // 「行ったことある」にしている観光地の id（ページを開いた時点のもの）
   spotPosts: SpotPostPreview[]; // 結果の観光地それぞれへの、みんなの投稿
+  retryUrl: string; // 行ったことある場所を外して、同じ回答で提案し直す URL
   savedInfo?: SavedInfo; // 履歴から開いたときだけ渡す（? は「渡さなくてもよい」という意味）
 };
 
@@ -85,12 +87,15 @@ function isSortedByMatchPercent(results: DiagnosisResult["results"]): boolean {
   return true;
 }
 
-export default function ResultView({ diagnosis, visitedSpotIds, spotPosts, savedInfo }: Props) {
+export default function ResultView({ diagnosis, visitedSpotIds, spotPosts, retryUrl, savedInfo }: Props) {
   // 一覧で選ばれている観光地の id（何も選んでいなければ null）
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   // 「行ったことある」にしている観光地の id（最初はサーバーから受け取った一覧）
   const [visitedIds, setVisitedIds] = useState<string[]>(visitedSpotIds);
+
+  // 「行ったことある」を保存している途中の数（続けて押されると 2 以上になる。0 なら全部保存できている）
+  const [savingCount, setSavingCount] = useState(0);
 
   // 「行ったことある」を保存できなかったときのお知らせ（なければ ""）
   const [visitedError, setVisitedError] = useState("");
@@ -111,6 +116,7 @@ export default function ResultView({ diagnosis, visitedSpotIds, spotPosts, saved
     }
     setVisitedError("");
     setStampMessage("");
+    setSavingCount((count) => count + 1);
 
     // サーバーに保存する。失敗したら画面を元に戻す
     try {
@@ -126,12 +132,18 @@ export default function ResultView({ diagnosis, visitedSpotIds, spotPosts, saved
       console.error(error);
       setVisitedIds(previousIds);
       setVisitedError("保存できませんでした。ログインし直してから、もう一度試してください。");
+    } finally {
+      // うまくいっても失敗しても、保存は終わったので1つ減らす
+      setSavingCount((count) => count - 1);
     }
   }
 
   const results = diagnosis.results;
   const best = results[0]; // 1位
   const bestSpot = best.spot;
+
+  // この結果の中で、「行ったことある」にしている場所の数
+  const visitedResultCount = results.filter((result) => visitedIds.includes(result.spot.id)).length;
 
   // 観光地の id から、その観光地への投稿を探す
   function findSpotPosts(spotId: string): SpotPostPreview | undefined {
@@ -324,6 +336,9 @@ export default function ResultView({ diagnosis, visitedSpotIds, spotPosts, saved
             ))}
           </ol>
         </div>
+
+        {/* 行ったことある場所を外して、提案し直す */}
+        <RetryPanel retryUrl={retryUrl} visitedCount={visitedResultCount} isSaving={savingCount > 0} />
 
         {/* 下のボタン */}
         <div className="mt-8 flex flex-wrap justify-center gap-3">

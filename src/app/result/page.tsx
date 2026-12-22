@@ -22,7 +22,7 @@ import { buildSpotPostPreviews } from "@/lib/db/spotPostPreviews";
 import { getVisitedSpotIds } from "@/lib/db/visits";
 import { runDiagnosis } from "@/lib/diagnose";
 import { toStoredResult } from "@/lib/diagnosisRecord";
-import { parseDetail, parseExcludeVisited, parseHistory } from "@/lib/resultUrl";
+import { createResultUrl, parseDetail, parseExcludeVisited, parseHistory } from "@/lib/resultUrl";
 
 export default async function ResultPage(props: PageProps<"/result">) {
   // ログインしているかを確かめる（していなければログインページへ移動する）
@@ -85,5 +85,12 @@ export default async function ResultPage(props: PageProps<"/result">) {
 
   // 保存できなかったときは、ここで結果を表示する
   const spotPosts = buildSpotPostPreviews(diagnosis.results.map((result) => result.spot.id));
-  return <ResultView diagnosis={diagnosis} visitedSpotIds={visitedSpotIds} spotPosts={spotPosts} />;
+  return (
+    <ResultView
+      diagnosis={diagnosis}
+      visitedSpotIds={visitedSpotIds}
+      spotPosts={spotPosts}
+      retryUrl={createResultUrl(history, detailText, true)}
+    />
+  );
 }
