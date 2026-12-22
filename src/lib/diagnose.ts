@@ -73,7 +73,7 @@ export async function runDiagnosis(
     textWeights = await extractWeightsByAI(history, detailText);
   }
 
-  // 3. 最後の自由入力からハッシュタグを取り出し、100か所全部から探しておく（結果ページで見せる）
+  // 3. 最後の自由入力からハッシュタグを取り出し、すべての観光地から探しておく（結果ページで見せる）
   const hashtags = extractHashtags(detailText);
   const postTextsBySpot = groupPostTexts(options.spotPosts);
   const hashtagSummaries = summarizeHashtags(hashtags, spots, postTextsBySpot);

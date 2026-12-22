@@ -38,10 +38,20 @@ export function normalizePlaceName(text: string): string {
   return result;
 }
 
+// （ ）の中の文字が、市区町村の名前かどうか
+// 同じ名前の観光地は「海蔵寺（鎌倉市）」「杉山神社（横浜市都筑区中川）」のように、市区町村を付けて見分けている
+// area: 観光地の市区町村（例: "鎌倉市"、"足柄下郡箱根町"）
+function isAreaName(insideText: string, area: string): boolean {
+  const town = area.replace(/^.+郡/, ""); // 「足柄下郡箱根町」→「箱根町」
+  return insideText.startsWith(town) || town.startsWith(insideText);
+}
+
 // 観光地の名前の呼び方の一覧（そろえた形）
 // 例: 「鎌倉大仏（高徳院）」→ 鎌倉大仏高徳院・鎌倉大仏・高徳院
 //     「さがみ湖MORI MORI（旧 相模湖プレジャーフォレスト）」→ … ・さがみ湖morimori・相模湖プレジャーフォレスト
-function getSpotNames(spotName: string): string[] {
+//     「海蔵寺（鎌倉市）」→ 海蔵寺鎌倉市・海蔵寺（（ ）の中が市区町村なら、場所の名前ではないので入れない）
+function getSpotNames(spot: SpotChoice): string[] {
+  const spotName = spot.name;
   const names: string[] = [normalizePlaceName(spotName)];
 
   // （ ）の前の部分
@@ -52,7 +62,7 @@ function getSpotNames(spotName: string): string[] {
 
   // （ ）の中の部分（「旧」は消す）
   const insideMatch = spotName.match(/（(.+?)）/);
-  if (insideMatch !== null) {
+  if (insideMatch !== null && !isAreaName(insideMatch[1], spot.area)) {
     names.push(normalizePlaceName(insideMatch[1].replace(/^旧\s*/, "")));
   }
 
@@ -120,9 +130,9 @@ function calcCoverage(input: string, name: string): number {
 //    60: どちらかが、もう一方を含む（「中華街」→ 横浜中華街）
 //  0〜50: 2文字ずつの組が似ている（「鎌倉の大仏」→ 鎌倉大仏）
 //  0〜40: 書いた文字の多くが、観光地の名前に入っている（打っている途中の「鎌倉の大」→ 鎌倉大仏）
-function calcMatchScore(input: string, spotName: string): number {
+function calcMatchScore(input: string, spot: SpotChoice): number {
   let best = 0;
-  for (const name of getSpotNames(spotName)) {
+  for (const name of getSpotNames(spot)) {
     let score = 0;
     if (name === input) {
       score = 100;
@@ -154,7 +164,7 @@ export function findPlaceCandidates(placeName: string, spotList: SpotChoice[]): 
 
   const scored: { spot: SpotChoice; score: number }[] = [];
   for (const spot of spotList) {
-    const score = calcMatchScore(input, spot.name);
+    const score = calcMatchScore(input, spot);
     if (score === 0) {
       continue;
     }
@@ -176,15 +186,26 @@ export function findPlaceCandidates(placeName: string, spotList: SpotChoice[]): 
 
 // 書かれた名前と、名前がそのまま一致する観光地（なければ undefined）
 // 候補を選ばずに投稿したときに、アプリの観光地と同じ名前なら、その観光地の口コミにするために使う
+// 同じ名前の観光地が2つ以上あるとき（「杉山神社」など）は、どれのことか分からないので undefined を返す
 export function findExactPlace(placeName: string, spotList: SpotChoice[]): SpotChoice | undefined {
   const input = normalizePlaceName(placeName);
   if (input === "") {
     return undefined;
   }
+
+  const matches: SpotChoice[] = [];
   for (const spot of spotList) {
-    if (getSpotNames(spot.name).includes(input)) {
+    // （ ）まで全部同じなら、その観光地に決まり
+    if (normalizePlaceName(spot.name) === input) {
       return spot;
     }
+    if (getSpotNames(spot).includes(input)) {
+      matches.push(spot);
+    }
+  }
+
+  if (matches.length === 1) {
+    return matches[0];
   }
   return undefined;
 }

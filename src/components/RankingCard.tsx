@@ -7,7 +7,7 @@
 
 import Link from "next/link";
 import type { RankedSpot } from "@/lib/recommend";
-import { getBudgetLabel } from "@/lib/spots";
+import { getBudgetLabel } from "@/lib/budget";
 import HashtagMatchList from "./HashtagMatchList";
 import SeasonBadges from "./SeasonBadges";
 

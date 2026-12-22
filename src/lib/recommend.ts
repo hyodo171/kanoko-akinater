@@ -20,7 +20,7 @@ import type { TagWeights } from "./tags";
 // 計算結果1件分の形
 export type RankedSpot = {
   spot: Spot; // 観光地のデータ
-  score: number; // 点数（並び替えに使う）
+  score: number; // 好みと合っている度合いの点数
   matchPercent: number; // マッチ度（0〜100）
   reason: string; // おすすめの理由（好みと観光地の特徴から、プログラムが作る）
   hashtagMatches: HashtagMatch[]; // この観光地で見つかったハッシュタグ（なければ空の配列）
@@ -58,6 +58,12 @@ const BUDGET_PENALTY = 2;
 // ハッシュタグが1つ見つかるごとに足す点数。
 // 大きすぎると、予算や他の回答を無視して1位になってしまうので、試しながら調整する。
 const HASHTAG_BONUS = 3;
+
+// 有名さ（1〜3）が1つ上がるごとに足す点数。
+// 観光地が約1000か所あり、好みの点数が同じくらいの場所がたくさん並ぶので、
+// そのときに、よく知られた場所が少し上に来るようにする。
+// 好みとは関係ない点数なので、一致度（%）には入れず、並び替えのときだけ使う。
+const POPULARITY_BONUS = 0.5;
 
 // ---------- 好みを作る ----------
 
@@ -215,6 +221,11 @@ export function buildReason(spot: Spot, preferences: Preferences): string {
 
 // ---------- 順位を計算する ----------
 
+// 並び替えに使う点数（好みの点数に、有名さの点数を足したもの）
+function calcSortScore(result: RankedSpot): number {
+  return result.score + result.spot.popularity * POPULARITY_BONUS;
+}
+
 // すべての観光地の点数を計算し、点数の高い順に並べて返す
 // context を渡さなければ、季節・除外・投稿の検索は使わない
 export function recommendByRule(preferences: Preferences, context: RuleContext = EMPTY_RULE_CONTEXT): RankedSpot[] {
@@ -237,8 +248,8 @@ export function recommendByRule(preferences: Preferences, context: RuleContext =
     results.push({ spot, score, matchPercent, reason, hashtagMatches, season });
   }
 
-  // 点数の高い順に並べ替える
-  results.sort((a, b) => b.score - a.score);
+  // 点数の高い順に並べ替える（点数が近いときは、有名な観光地を少し上にする）
+  results.sort((a, b) => calcSortScore(b) - calcSortScore(a));
 
   return results;
 }
