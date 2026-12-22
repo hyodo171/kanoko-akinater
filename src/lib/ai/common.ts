@@ -13,7 +13,7 @@
 import { z } from "zod";
 import { findChoice, findQuestion } from "@/lib/questions";
 import type { AnsweredQuestion } from "@/lib/questions";
-import { getBudgetLabel } from "@/lib/spots";
+import { getBudgetLabel } from "@/lib/budget";
 import type { Spot } from "@/lib/spots";
 import { tagList } from "@/lib/tags";
 import type { TagWeights } from "@/lib/tags";
@@ -92,7 +92,7 @@ function describeTags(spot: Spot): string {
 }
 
 // 観光地の一覧を、AI が読みやすい文章にする
-// （送る量が多いと遅くなるので、全100か所ではなく、絞った一覧を渡す）
+// （送る量が多いと遅くなるので、全部の観光地ではなく、絞った一覧を渡す）
 export function describeSpots(spotList: Spot[]): string {
   const lines: string[] = [];
   for (const spot of spotList) {

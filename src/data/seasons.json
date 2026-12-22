@@ -1,0 +1,199 @@
+{
+  "tsurugaoka": [
+    { "months": [1], "label": "初詣" },
+    { "months": [7, 8], "label": "源平池のハス" }
+  ],
+  "hasedera": [
+    { "months": [6], "label": "アジサイ" },
+    { "months": [11, 12], "label": "紅葉" }
+  ],
+  "meigetsuin": [
+    { "months": [6], "label": "青いアジサイ" },
+    { "months": [11, 12], "label": "紅葉" }
+  ],
+  "engakuji": [{ "months": [11, 12], "label": "紅葉" }],
+  "kenchoji": [{ "months": [11, 12], "label": "紅葉" }],
+  "ashinoko": [
+    { "months": [11], "label": "紅葉" },
+    { "months": [12, 1, 2], "label": "空気が澄んで富士山が見えやすい" }
+  ],
+  "miyagase": [{ "months": [12], "label": "湖畔のクリスマスツリー" }],
+  "enoshima": [
+    { "months": [7, 8], "label": "夏の海" },
+    { "months": [12, 1, 2], "label": "冬のイルミネーション" }
+  ],
+  "yuigahama": [{ "months": [7, 8], "label": "海水浴" }],
+  "southernbeach": [{ "months": [7, 8], "label": "海水浴" }],
+  "miurakaigan": [
+    { "months": [7, 8], "label": "海水浴" },
+    { "months": [2, 3], "label": "河津桜" }
+  ],
+  "sarushima": [{ "months": [7, 8], "label": "夏の海遊び" }],
+  "oisolongbeach": [
+    { "months": [7, 8], "label": "プール" },
+    { "months": [10, 11, 12, 1, 2, 3, 4, 5, 6], "label": "プールの営業は夏（7〜9月ごろ）だけ", "closed": true }
+  ],
+  "tsujido": [{ "months": [7, 8], "label": "ジャンボプール" }],
+  "yugawara": [
+    { "months": [2, 3], "label": "梅林" },
+    { "months": [12, 1, 2], "label": "寒い季節の温泉" }
+  ],
+  "hakoneyumoto": [{ "months": [12, 1, 2], "label": "寒い季節の温泉" }],
+  "nanasawa": [{ "months": [12, 1, 2], "label": "寒い季節の温泉" }],
+  "ubako": [{ "months": [12, 1, 2], "label": "寒い季節の温泉" }],
+  "sokokura": [{ "months": [12, 1, 2], "label": "寒い季節の温泉" }],
+  "ashinoyu": [{ "months": [12, 1, 2], "label": "寒い季節の温泉" }],
+  "tsurumaki": [{ "months": [12, 1, 2], "label": "寒い季節の温泉" }],
+  "iiyama": [{ "months": [12, 1, 2], "label": "寒い季節の温泉" }],
+  "nakagawaonsen": [{ "months": [12, 1, 2], "label": "寒い季節の温泉" }],
+  "kosoji": [{ "months": [12, 1, 2], "label": "寒い季節の温泉" }],
+  "odawarajo": [{ "months": [3, 4], "label": "桜" }],
+  "oyamaafuri": [{ "months": [11], "label": "紅葉" }],
+  "samukawa": [{ "months": [1], "label": "初詣" }],
+  "kawasakidaishi": [{ "months": [1], "label": "初詣" }],
+  "tonodake": [
+    { "months": [5], "label": "新緑の登山" },
+    { "months": [10, 11], "label": "紅葉の登山" }
+  ],
+  "kintokiyama": [
+    { "months": [5], "label": "新緑の登山" },
+    { "months": [10, 11], "label": "紅葉の登山" }
+  ],
+  "tanzawako": [{ "months": [11], "label": "紅葉" }],
+  "shasui": [{ "months": [7, 8], "label": "滝のそばで涼む" }],
+  "ogusuyama": [{ "months": [12, 1, 2], "label": "空気が澄んで富士山が見えやすい" }],
+  "sagamiko": [{ "months": [11, 12, 1, 2, 3], "label": "冬のイルミネーション" }],
+  "chinatown": [{ "months": [1, 2], "label": "春節の飾りやイベント" }],
+  "akarenga": [{ "months": [12], "label": "クリスマスマーケット" }],
+  "koshigoe": [{ "months": [4, 5, 9, 10], "label": "生しらす" }],
+  "sankeien": [
+    { "months": [2, 3], "label": "梅" },
+    { "months": [4], "label": "桜" },
+    { "months": [11, 12], "label": "紅葉" }
+  ],
+  "kurihama": [
+    { "months": [4, 5], "label": "ポピーやネモフィラ" },
+    { "months": [9, 10], "label": "コスモス" }
+  ],
+  "azumayama": [{ "months": [1, 2], "label": "菜の花" }],
+  "ofunaflower": [
+    { "months": [2, 3], "label": "玉縄桜" },
+    { "months": [5], "label": "シャクヤク" },
+    { "months": [6], "label": "ハナショウブ" }
+  ],
+  "odawaraflower": [
+    { "months": [2, 3], "label": "梅" },
+    { "months": [5], "label": "バラ" }
+  ],
+  "sogabairin": [{ "months": [2, 3], "label": "梅" }],
+  "shisseikaen": [
+    { "months": [5, 6, 7], "label": "湿原の花" },
+    { "months": [12, 1, 2], "label": "冬は休園（12月〜3月中ごろ）", "closed": true }
+  ],
+  "kanagarden": [
+    { "months": [5], "label": "バラ" },
+    { "months": [10], "label": "秋のバラ" }
+  ],
+  "ikutarose": [
+    { "months": [5, 6], "label": "春のバラ（一般公開）" },
+    { "months": [10, 11], "label": "秋のバラ（一般公開）" },
+    { "months": [12, 1, 2, 3, 4, 7, 8, 9], "label": "公開は春と秋だけ", "closed": true }
+  ],
+  "yamashitapark": [
+    { "months": [5], "label": "バラ" },
+    { "months": [10], "label": "秋のバラ" }
+  ],
+  "minatonomieruoka": [
+    { "months": [5], "label": "バラ" },
+    { "months": [10], "label": "秋のバラ" }
+  ],
+  "verny": [
+    { "months": [5], "label": "バラ" },
+    { "months": [10], "label": "秋のバラ" }
+  ],
+  "shonandaira": [
+    { "months": [3, 4], "label": "桜" },
+    { "months": [12, 1, 2], "label": "空気が澄んで夜景や富士山がきれい" }
+  ],
+  "gaikoukan": [{ "months": [12], "label": "西洋館のクリスマス飾り" }],
+  "q11589004": [{ "months": [3, 4], "label": "桜" }],
+  "q11498154": [{ "months": [3, 4], "label": "桜" }],
+  "q11645748": [{ "months": [3, 4], "label": "桜" }],
+  "q8081676": [{ "months": [3, 4], "label": "桜" }],
+  "q3128068": [{ "months": [3, 4], "label": "桜" }],
+  "q30931102": [{ "months": [3, 4], "label": "桜" }],
+  "q11435232": [{ "months": [3, 4], "label": "桜" }],
+  "q108678236": [{ "months": [3, 4], "label": "桜" }],
+  "q11653596": [{ "months": [3, 4], "label": "しだれ桜" }],
+  "q11006813": [{ "months": [2, 3], "label": "梅" }],
+  "q60990488": [{ "months": [2, 3], "label": "梅" }],
+  "q85880092": [{ "months": [2, 3], "label": "梅" }],
+  "q31515897": [{ "months": [2, 3], "label": "梅" }],
+  "q11634509": [{ "months": [2, 3], "label": "梅" }],
+  "q141040150": [{ "months": [2, 3], "label": "梅" }],
+  "q11577102": [{ "months": [2, 3], "label": "梅" }],
+  "q106836931": [{ "months": [4, 5], "label": "ツツジ" }],
+  "q615465": [{ "months": [4, 5], "label": "ツツジ" }],
+  "q22118207": [{ "months": [4, 5], "label": "ツツジ" }],
+  "q11446924": [{ "months": [6], "label": "アジサイ" }],
+  "q11388298": [{ "months": [6], "label": "アジサイ" }],
+  "q3146362": [{ "months": [9], "label": "萩" }],
+  "q10854421": [{ "months": [11], "label": "紅葉" }],
+  "q11434610": [{ "months": [11], "label": "紅葉" }],
+  "q11569920": [{ "months": [7, 8], "label": "海水浴" }],
+  "q11569909": [{ "months": [7, 8], "label": "海水浴" }],
+  "q11639497": [{ "months": [7, 8], "label": "海水浴" }],
+  "q21653632": [{ "months": [7, 8], "label": "海水浴" }],
+  "q38277589": [{ "months": [7, 8], "label": "海水浴" }],
+  "q11438304": [{ "months": [7, 8], "label": "海水浴" }],
+  "q112074451": [{ "months": [4], "label": "かなまら祭" }],
+  "q7686506": [
+    { "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], "label": "展示室は改修工事で休み（2029年3月末までの予定）", "closed": true }
+  ],
+  "osm-w578882048": [{ "months": [6], "label": "ゲンジボタル" }],
+  "osm-n13176267312": [{ "months": [6, 7, 8, 9], "label": "アオバトの群れ" }],
+  "osm-w294366799": [{ "months": [2, 3], "label": "梅" }],
+  "osm-n4403853920": [{ "months": [4], "label": "芝桜" }],
+  "osm-n5701586209": [{ "months": [4, 5], "label": "つつじ" }],
+  "osm-n13624908068": [{ "months": [5, 10], "label": "バラ" }],
+  "osm-w582478526": [{ "months": [5, 10], "label": "バラ" }],
+  "osm-w159045242": [{ "months": [4], "label": "桜" }],
+  "osm-n12035725967": [{ "months": [3, 4], "label": "桜" }],
+  "osm-n2865742373": [{ "months": [4, 5], "label": "シャクナゲ" }],
+  "osm-w1121884491": [{ "months": [6], "label": "花しょうぶ" }],
+  "osm-w839613259": [{ "months": [6], "label": "花しょうぶ" }],
+  "osm-w1358116104": [{ "months": [4, 5], "label": "つつじ" }],
+  "osm-w651031994": [{ "months": [4], "label": "桜" }],
+  "osm-w281473239": [{ "months": [6], "label": "花しょうぶ" }],
+  "osm-w452990512": [{ "months": [4, 5], "label": "つつじ" }],
+  "osm-w36836370": [{ "months": [1], "label": "冬ぼたん" }, { "months": [4, 5], "label": "ぼたん" }],
+  "osm-w846303694": [{ "months": [6], "label": "花しょうぶ" }],
+  "osm-w439428868": [{ "months": [2, 3], "label": "梅" }],
+  "osm-n4375110952": [{ "months": [2, 3], "label": "河津桜と菜の花" }],
+  "osm-w1190732365": [{ "months": [4], "label": "桜" }],
+  "osm-n11050824086": [{ "months": [3, 4], "label": "桜" }],
+  "osm-w1511186258": [{ "months": [2, 3], "label": "梅" }],
+  "osm-w600460100": [{ "months": [2, 3], "label": "梅" }],
+  "osm-w165370594": [{ "months": [5], "label": "バラ" }],
+  "osm-w485435017": [{ "months": [2, 3], "label": "梅" }],
+  "osm-w172117933": [{ "months": [5, 10], "label": "バラ" }],
+  "osm-w488176261": [{ "months": [6], "label": "花しょうぶ" }],
+  "osm-n2327897213": [{ "months": [4], "label": "桜" }],
+  "osm-n13593173501": [{ "months": [2, 3], "label": "梅" }],
+  "osm-n7888666070": [{ "months": [2, 3], "label": "梅" }],
+  "osm-w545011100": [{ "months": [4], "label": "桜" }],
+  "osm-w614041877": [{ "months": [4], "label": "桜" }],
+  "osm-n11944364101": [{ "months": [4], "label": "桜" }],
+  "osm-n12039898818": [{ "months": [6], "label": "花しょうぶとホタル" }],
+  "osm-w558864004": [{ "months": [6], "label": "ホタル" }],
+  "osm-n1436512588": [{ "months": [10, 11], "label": "すすき" }],
+  "osm-n4200311006": [{ "months": [11, 12, 1, 2, 3], "label": "ウミウの群れ" }],
+  "osm-n13061245348": [{ "months": [1, 2, 7, 8, 12], "label": "大花壇の公開は春と秋だけ", "closed": true }],
+  "osm-n3192519594": [{ "months": [7, 8], "label": "ブルーベリー摘み" }],
+  "osm-w1106763499": [{ "months": [10, 11, 12, 1, 2, 3, 4, 5, 6], "label": "プールの営業は夏だけ", "closed": true }],
+  "osm-w501609185": [{ "months": [10, 11, 12, 1, 2, 3, 4, 5, 6], "label": "プールの営業は夏だけ", "closed": true }],
+  "osm-w380111619": [{ "months": [10, 11, 12, 1, 2, 3, 4, 5, 6], "label": "プールの営業は夏だけ", "closed": true }],
+  "osm-w1333659057": [{ "months": [10, 11, 12, 1, 2, 3, 4, 5, 6], "label": "プールの営業は夏だけ", "closed": true }],
+  "osm-n4396993406": [{ "months": [7, 8], "label": "海水浴" }],
+  "osm-w989902770": [{ "months": [7, 8], "label": "海水浴" }]
+}

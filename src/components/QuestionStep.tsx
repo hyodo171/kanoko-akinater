@@ -7,6 +7,7 @@ import Link from "next/link";
 import { MAX_NOTE_LENGTH, NOTE_PLACEHOLDER } from "@/lib/questions";
 import type { Question } from "@/lib/questions";
 import { primaryButton, secondaryButton } from "./buttonStyles";
+import Character from "./Character";
 
 type Props = {
   question: Question; // 表示する質問
@@ -75,23 +76,33 @@ export default function QuestionStep({
 
       {/* 質問文 と 選択肢（AI が考えている間は操作できないようにする） */}
       <fieldset className="mt-6" disabled={isLoading}>
-        <legend className="text-2xl font-bold text-slate-900">{question.text}</legend>
+        {/* 質問文は上の真ん中に置く（w-full で横幅いっぱいにしてから、text-center で中央に寄せる） */}
+        <legend className="w-full text-center text-2xl font-bold text-slate-900">{question.text}</legend>
 
-        <div className="mt-8 grid gap-3">
-          {/* 選択肢は質問ごとに違う（「はい〜いいえ」や「ひとり / 友達 / ...」など） */}
-          {question.choices.map((choice) => (
-            <label key={choice.value} className={getOptionClassName(selectedAnswer === choice.value)}>
-              <input
-                type="radio"
-                name={question.id}
-                value={choice.value}
-                checked={selectedAnswer === choice.value}
-                onChange={() => onSelect(choice.value)}
-                className="h-5 w-5 accent-emerald-700"
-              />
-              <span className="text-slate-900">{choice.label}</span>
-            </label>
-          ))}
+        {/*
+          左にキャラクター、右に選択肢を横に並べる。
+          grid-cols-[7rem_1fr] は「1列目は 7rem の幅、2列目は残り全部」という指定。
+          スマホでは 7rem（約110px）、md（画面の幅が768px以上）では 14rem（約220px）にする。
+        */}
+        <div className="mt-8 grid grid-cols-[7rem_1fr] items-center gap-4 md:grid-cols-[14rem_1fr] md:gap-8">
+          <Character className="h-auto w-full" />
+
+          <div className="grid gap-3">
+            {/* 選択肢は質問ごとに違う（「はい〜いいえ」や「ひとり / 友達 / ...」など） */}
+            {question.choices.map((choice) => (
+              <label key={choice.value} className={getOptionClassName(selectedAnswer === choice.value)}>
+                <input
+                  type="radio"
+                  name={question.id}
+                  value={choice.value}
+                  checked={selectedAnswer === choice.value}
+                  onChange={() => onSelect(choice.value)}
+                  className="h-5 w-5 accent-emerald-700"
+                />
+                <span className="text-slate-900">{choice.label}</span>
+              </label>
+            ))}
+          </div>
         </div>
 
         {/* 補足欄（入力は任意） */}
@@ -118,7 +129,7 @@ export default function QuestionStep({
       <div className="mt-8 flex gap-3">
         {isFirstQuestion && (
           <Link href="/" className={secondaryButton}>
-            トップへ
+            ホームへ
           </Link>
         )}
         {!isFirstQuestion && (

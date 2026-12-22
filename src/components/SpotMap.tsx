@@ -52,8 +52,13 @@ export default function SpotMap({ results, selectedId, onSelect }: Props) {
     }
 
     // 地図を作り、OpenStreetMap の地図画像を敷く
-    const map = L.map(container);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    // scrollWheelZoom: false … マウスのホイールで地図を拡大・縮小しない。
+    //   ページを下へ読み進めようとしてホイールを回したとき、地図の上だと地図が縮んでしまうため。
+    //   拡大・縮小は、左上の ＋ − ボタンか、スマホの2本指の操作でできる。
+    const map = L.map(container, { scrollWheelZoom: false });
+    // 地図画像の住所は、OpenStreetMap がいまおすすめしている tile.openstreetmap.org を使う
+    // （以前の a. b. c. で始まる住所は、使わないように案内されている）
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       maxZoom: 18,
     }).addTo(map);

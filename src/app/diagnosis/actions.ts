@@ -9,6 +9,7 @@
 "use server";
 
 import { selectNextQuestionByAI } from "@/lib/ai/selectQuestion";
+import { getCurrentUser } from "@/lib/auth/currentUser";
 import { HistorySchema } from "@/lib/historySchema";
 import { findNextRequiredQuestion, getDeepQuestionCandidates } from "@/lib/questions";
 import type { AnsweredQuestion } from "@/lib/questions";
@@ -19,6 +20,14 @@ const TOP_SPOT_COUNT = 20;
 
 // 次の質問の id を返す。質問がもう終わりなら null を返す。
 export async function getNextQuestionId(history: AnsweredQuestion[]): Promise<string | null> {
+  // ログインしているかを確かめる。
+  // proxy.ts でも確かめているが、Server Function は画面を通さずに直接呼ばれることもあるので、
+  // AI を動かす前に、ここでも必ず確かめる（Next.js のガイドで勧められているやり方）。
+  const user = await getCurrentUser();
+  if (user === null) {
+    throw new Error("ログインが必要です");
+  }
+
   // ブラウザから届いた値は信用せず、形をチェックする
   const checked = HistorySchema.safeParse(history);
   if (!checked.success) {
