@@ -3,6 +3,8 @@
 //
 //  - src/data/spots.json（代表的な100か所）と、その説明文の descriptions.json
 //  - src/data/moreSpots.json（あとから増やした900か所。説明文も一緒に入っている）
+//  - src/data/osmSpots.json（さらに増やした1000か所。形は moreSpots.json と同じ）
+//    地図データ OpenStreetMap をもとにしていて、使うときの決まり（ライセンス）が違うので、ファイルを分けている
 // =============================================
 
 // ブラウザで動く部品から読み込むと、build がエラーになって教えてくれる
@@ -11,6 +13,7 @@ import "server-only";
 import { z } from "zod";
 import descriptionsJson from "@/data/descriptions.json";
 import moreSpotsJson from "@/data/moreSpots.json";
+import osmSpotsJson from "@/data/osmSpots.json";
 import spotsJson from "@/data/spots.json";
 import { TagKeySchema } from "./tags";
 import type { TagKey } from "./tags";
@@ -79,7 +82,7 @@ const RawSpotSchema = z.object({
   summary: z.string(),
 });
 
-// moreSpots.json の1か所分は、spots.json の項目に、説明文と有名さを足した形
+// moreSpots.json と osmSpots.json の1か所分は、spots.json の項目に、説明文と有名さを足した形
 const MoreSpotSchema = RawSpotSchema.extend({
   description: z.string(),
   popularity: z.number().int().min(1).max(3),
@@ -97,8 +100,9 @@ const FAMOUS = 3;
 const rawSpots = z.array(RawSpotSchema).parse(spotsJson);
 const descriptions = DescriptionsSchema.parse(descriptionsJson);
 const moreSpots = z.array(MoreSpotSchema).parse(moreSpotsJson);
+const osmSpots = z.array(MoreSpotSchema).parse(osmSpotsJson);
 
-// 2つのファイルの観光地を、同じ形にそろえて1つの一覧にする
+// 3つのファイルの観光地を、同じ形にそろえて1つの一覧にする
 // （点数が同じときは一覧の順になるので、代表的な100か所を先に入れる）
 export const spots: Spot[] = [];
 for (const raw of rawSpots) {
@@ -110,7 +114,7 @@ for (const raw of rawSpots) {
     popularity: FAMOUS,
   });
 }
-for (const raw of moreSpots) {
+for (const raw of [...moreSpots, ...osmSpots]) {
   spots.push({
     ...raw,
     genreLabel: genreLabels[raw.genre] ?? raw.genre,
@@ -118,7 +122,7 @@ for (const raw of moreSpots) {
   });
 }
 
-// id から観光地をすぐ引ける表（約1000か所を、毎回はじめから順に探さなくて済むようにする）
+// id から観光地をすぐ引ける表（約2000か所を、毎回はじめから順に探さなくて済むようにする）
 const spotsById = new Map<string, Spot>();
 for (const spot of spots) {
   // 同じ id が2つあると、投稿やスタンプが別の観光地のものになってしまうので、エラーにして教える

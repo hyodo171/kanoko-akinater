@@ -15,7 +15,7 @@
 - 利用者の Gemini の無料枠や PC の資源を、テストで無駄に使わない。
 
 ## 何を作っているか
-神奈川県の観光地1000か所から、質問に答えてもらって利用者に合う場所を選び、地図で表示する Web サイト。
+神奈川県の観光地2000か所から、質問に答えてもらって利用者に合う場所を選び、地図で表示する Web サイト。
 
 1. `/`：トップ
 2. `/diagnosis`：質問に答える。まず基本の質問を3問、その後に深掘りの質問を7問（合計10問）。各質問に補足のテキスト欄があり、最後に自由入力もある。
@@ -38,13 +38,14 @@ src/data/            ← 他のメンバーが作ったデータ。原則とし�
   spots.json           代表的な観光地100か所（12種類のタグ、予算1〜3、豆知識 facts、短い紹介 summary）
   descriptions.json    { 観光地のid: 長い説明文 }（spots.json の100か所の分）
   moreSpots.json       あとから増やした900か所（spots.json の項目＋説明文 description＋有名さ popularity 1〜3）。id は Wikidata の番号
+  osmSpots.json        さらに増やした1000か所（形は moreSpots.json と同じ）。もとは OpenStreetMap で、このファイルだけ ODbL。id は osm-＋種類の頭文字（n/w/r）＋OpenStreetMap の番号
   seasons.json         （これだけは私たちが追加）{ 観光地のid: [{ months, label, closed? }] } 見ごろ・休みの月
 src/data_origin/     ← 以前の全国版の古いデータ。どこからも使っていない（消してもいい）
 src/lib/             ← データを読み込んで計算するプログラム
   tags.ts              12種類のタグ。TagKeySchema（z.enum）から型の TagKey を作る
   questions.ts         questions.json を zod で検査し、共通の形 Question / Choice に変換する
                        findNextRequiredQuestion / getDeepQuestionCandidates で次の質問を決める
-  spots.ts             spots.json・descriptions.json・moreSpots.json を検査して1つにまとめる。ジャンル名・地域名の対応表もここ
+  spots.ts             spots.json・descriptions.json・moreSpots.json・osmSpots.json を検査して1つにまとめる。ジャンル名・地域名の対応表もここ
   recommend.ts         ルールによる点数計算と、おすすめの理由の文章を作る（buildReason）
   diagnose.ts          結果ページの全体の流れ（runDiagnosis）
   historySchema.ts     回答の記録を検査する zod の検査表
@@ -86,7 +87,7 @@ src/components/      ← 画面の部品。state は親（ページ）が持ち�
 - `required` の質問は、選択肢ごとに `effect`（足すタグの重み）が決まっている。予算の質問は `budget`（1〜3）も持つ。
 - `deep` の質問は、「はい（+2）〜いいえ（-2）」の5段階を、その質問の `tag` の重みとして足す。
 - 同じタグの `deep` の質問は言い方違いで2つずつあるが、**すでに聞いたタグの質問は候補から外す**。
-- 並び替えのときだけ、有名さ（popularity 1〜3）× `POPULARITY_BONUS`（0.5）を足す。約1000か所あると点数が同じくらいの場所が多いため。一致度（%）には入れない。
+- 並び替えのときだけ、有名さ（popularity 1〜3）× `POPULARITY_BONUS`（0.5）を足す。約2000か所あると点数が同じくらいの場所が多いため。一致度（%）には入れない。
 - 観光地の点数は、タグごとに `重み × (観光地のタグの強さ − 1.5)` を合計したもの。予算を超える観光地は、超えた段階の数 × `BUDGET_PENALTY`（2）を引く。
 - おすすめの理由は、プログラムが作る。好みの重みがプラスで、観光地のタグの強さが2以上のものを上位3つ挙げる。
 

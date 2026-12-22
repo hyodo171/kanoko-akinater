@@ -1,6 +1,6 @@
 # 観光地アキネイター
 
-質問に答えていくと、神奈川県の観光地1000か所の中から、あなたに合う場所を地図で提案する Web アプリです。
+質問に答えていくと、神奈川県の観光地2000か所の中から、あなたに合う場所を地図で提案する Web アプリです。
 （納富研 旅行組のゼミのプロジェクト）
 
 ## 目次
@@ -358,7 +358,9 @@ npx next build
 - 観光地・質問のデータは `src/data/` にあります。
   - `spots.json`・`descriptions.json`・`questions.json` … 代表的な観光地100か所と質問（データ担当）
   - `moreSpots.json` … あとから増やした900か所。1行が1か所で、説明文も一緒に入っています
+  - `osmSpots.json` … さらに増やした1000か所（グルメ・自然・温泉・レジャーなどが中心）。形は `moreSpots.json` と同じです
   - `seasons.json` … 季節の見ごろ・休みの時期
 - 観光地を増やすときは、`moreSpots.json` に1行足します（`id` はほかと重ならないようにする。`popularity` は有名さで、1: 知る人ぞ知る 〜 3: 代表的）。
 - `moreSpots.json` の場所・位置・豆知識は、[Wikidata](https://www.wikidata.org/)（CC0）、[ウィキペディア日本語版](https://ja.wikipedia.org/)、国土地理院の逆ジオコーディング（位置から市区町村を調べる機能）をもとにしています。文章は書き直したもので、12種類の特徴の強さ・費用・有名さは目安です。
+- `osmSpots.json` の場所と位置は、[OpenStreetMap](https://www.openstreetmap.org/copyright)（© OpenStreetMap contributors）の2026年12月22日のデータをもとにしています。このファイルは、OpenStreetMap と同じ [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) というライセンスで公開しています。使う人は「© OpenStreetMap contributors」と書き、作り変えたデータを公開するときは同じライセンスにする決まりです。紹介文と豆知識、特徴の強さ・費用・有名さは、このアプリのために AI で書いたもので、内容を1か所ずつは確かめていません。まちがいを見つけたら直してください。
 - 営業しているか・公開しているかは1か所ずつ確かめていません。実際に行く前に、公式サイトなどで確かめてください。
