@@ -11,6 +11,7 @@
 
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { FormEvent } from "react";
 import { submitPost } from "@/app/posts/actions";
@@ -53,6 +54,11 @@ export default function PostForm({ spots }: Props) {
         const result = await submitPost(formData);
         setError(result.error);
       } catch (submitError) {
+        // Next.js は、ページの移動（redirect）を「特別なエラー」を投げて伝える。
+        // それは失敗ではないので、ここで受け止めずに Next.js へ返す
+        // （返さないと、投稿できたのに一瞬「送れませんでした」と出てしまう）
+        unstable_rethrow(submitError);
+
         // 通信が切れた・サーバーが止まっている など。ページを壊さずに、エラーの文を出す
         console.error(submitError);
         setError("送れませんでした。通信の状態を確かめて、もう一度試してください。");
